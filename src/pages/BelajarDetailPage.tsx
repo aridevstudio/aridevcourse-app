@@ -1,0 +1,512 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Lock,
+  MessageCircle,
+  Play,
+} from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
+import { useBelajarAuth } from "../context/BelajarAuthContext";
+import { useSiteData } from "../context/SiteDataContext";
+import {
+  enrollBelajarCourse,
+  fetchBelajarCourseBySlug,
+  isSafeDisplayUrl,
+  parseSafeVideoEmbed,
+  type BelajarCourseDetail,
+} from "../lib/belajarApi";
+import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
+import { formatRupiah } from "../lib/utils";
+
+export function BelajarDetailPage() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const { token, student } = useBelajarAuth();
+  const { settings } = useSiteData();
+
+  const [course, setCourse] = useState<BelajarCourseDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [openChapterIds, setOpenChapterIds] = useState<string[]>([]);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollMessage, setEnrollMessage] = useState<string | null>(null);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
+
+  usePageSeo({
+    title: course ? `${course.title} | Belajar Mandiri` : "Detail Kelas Video",
+    description:
+      course?.subtitle ||
+      course?.description ||
+      "Detail kurikulum video, materi preview, tools, dan sertifikat kelas online mandiri ARIDEV STUDIO CREATIVE.",
+    canonicalPath: `/belajar/${slug}`,
+    structuredData: buildBreadcrumbSchema([
+      { name: "Beranda", path: "/" },
+      { name: "Belajar", path: "/belajar" },
+      { name: course?.title || "Detail Kelas", path: `/belajar/${slug}` },
+    ]),
+  });
+
+  const loadCourse = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchBelajarCourseBySlug(slug, token);
+      setCourse(res.item);
+      setOpenChapterIds((prev) =>
+        prev.length > 0 ? prev : res.item.chapters.map((c) => c.id)
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kelas tidak ditemukan.");
+    } finally {
+      setLoading(false);
+    }
+  }, [slug, token]);
+
+  useEffect(() => {
+    void loadCourse();
+  }, [loadCourse]);
+
+  function toggleChapter(id: string) {
+    setOpenChapterIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  async function handleEnroll() {
+    if (!course) return;
+    if (!token || !student) {
+      setShowAuthModal(true);
+      return;
+    }
+    setEnrolling(true);
+    setEnrollError(null);
+    setEnrollMessage(null);
+    try {
+      const res = await enrollBelajarCourse(token, course.id);
+      setEnrollMessage(res.message);
+      await loadCourse();
+      if (res.accessStatus === "aktif") {
+        navigate(`/belajar/${course.slug}/play`);
+      } else if (res.paymentId) {
+        navigate(`/belajar/dashboard?tab=pembayaran&upload=${encodeURIComponent(res.paymentId)}`);
+      }
+    } catch (err) {
+      setEnrollError(err instanceof Error ? err.message : "Gagal mendaftar kelas.");
+    } finally {
+      setEnrolling(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+      </div>
+    );
+  }
+
+  if (error || !course) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+        <h1 className="text-2xl font-bold text-slate-900">Kelas Tidak Ditemukan</h1>
+        <p className="mt-2 text-sm text-slate-600">{error}</p>
+        <Link
+          to="/belajar"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Kembali ke Katalog Belajar</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const trailer = parseSafeVideoEmbed(course.trailerUrl);
+  const waDigits = (settings.whatsappNumber || "6282321632097").replace(/\D/g, "");
+  const isEnrolledActive = course.enrollment?.accessStatus === "aktif";
+  const isPending = course.enrollment?.accessStatus === "menunggu_konfirmasi";
+
+  return (
+    <div className="bg-slate-50 pb-16">
+      {/* Header Banner */}
+      <section className="bg-brand-950 text-white">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <Link
+            to="/belajar"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 hover:text-emerald-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Kembali ke Katalog Kelas</span>
+          </Link>
+
+          <div className="mt-5 grid items-center gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300">
+                <span>{course.category}</span>
+                <span aria-hidden="true">·</span>
+                <span>{course.level}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  {course.chapterCount} Bab · {course.lessonCount} Materi
+                </span>
+              </div>
+
+              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                {course.title}
+              </h1>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
+                {course.subtitle}
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-5 text-xs text-slate-300">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <Clock className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  {course.totalDurationLabel}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Award className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  Sertifikat Kelulusan
+                </span>
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <BookOpen className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  {course.previewCount} Video Preview Gratis
+                </span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
+                {trailer?.kind === "iframe" ? (
+                  <iframe
+                    src={trailer.src}
+                    title={`Trailer ${course.title}`}
+                    className="aspect-video w-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                ) : trailer?.kind === "video" ? (
+                  <video src={trailer.src} controls className="aspect-video w-full" />
+                ) : (
+                  <Link
+                    to={`/belajar/${course.slug}/play`}
+                    className="group relative block"
+                  >
+                    <img
+                      src={
+                        isSafeDisplayUrl(course.thumbnail)
+                          ? course.thumbnail
+                          : "/assets/belajar/vibe-coding.jpg"
+                      }
+                      alt={course.title}
+                      referrerPolicy="no-referrer"
+                      className="aspect-video w-full object-cover"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors group-hover:bg-black/45">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-brand-950 shadow-lg">
+                        <Play className="ml-0.5 h-6 w-6" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content + Sticky Enroll Sidebar */}
+      <div className="mx-auto mt-8 grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+        <div className="space-y-8 lg:col-span-8">
+          {/* Description & Outcomes */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-bold text-slate-900">Tentang Kelas Ini</h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+              {course.description}
+            </p>
+
+            {course.outcomes.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Yang Akan Anda Pelajari
+                </h3>
+                <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {course.outcomes.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-2.5 text-sm text-slate-700"
+                    >
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-brand-700"
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {course.tools.length > 0 && (
+              <div className="mt-6 border-t border-slate-100 pt-5">
+                <h3 className="text-sm font-bold text-slate-900">Tools yang Digunakan</h3>
+                <p className="mt-2 text-sm text-slate-600">
+                  {course.tools.join("  ·  ")}
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Curriculum Accordion */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900">Kurikulum Kelas</h2>
+              <p className="text-xs text-slate-500 tabular-nums">
+                {course.chapterCount} bab · {course.lessonCount} video ·{" "}
+                {course.totalDurationLabel}
+              </p>
+            </div>
+
+            <div className="mt-5 divide-y divide-slate-200 border-t border-slate-200">
+              {course.chapters.map((chapter) => {
+                const isOpen = openChapterIds.includes(chapter.id);
+                return (
+                  <div key={chapter.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleChapter(chapter.id)}
+                      className="flex w-full items-center justify-between gap-3 py-4 text-left"
+                    >
+                      <div>
+                        <span className="text-sm font-bold text-slate-900">
+                          {chapter.title}
+                        </span>
+                        <span className="ml-2 text-xs text-slate-500 tabular-nums">
+                          {chapter.lessons.length} materi
+                        </span>
+                      </div>
+                      {isOpen ? (
+                        <ChevronUp className="h-4 w-4 shrink-0 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <ul className="space-y-1 pb-4">
+                        {chapter.lessons.map((lesson) => (
+                          <li key={lesson.id}>
+                            <Link
+                              to={`/belajar/${course.slug}/play?lesson=${encodeURIComponent(
+                                lesson.id
+                              )}`}
+                              className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-slate-50"
+                            >
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                {lesson.isCompleted ? (
+                                  <CheckCircle2
+                                    className="h-4 w-4 shrink-0 text-brand-700"
+                                    aria-hidden="true"
+                                  />
+                                ) : lesson.isUnlocked ? (
+                                  <Play
+                                    className="h-4 w-4 shrink-0 text-brand-700"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Lock
+                                    className="h-4 w-4 shrink-0 text-slate-400"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span
+                                  className={`truncate ${
+                                    lesson.isUnlocked
+                                      ? "text-slate-800"
+                                      : "text-slate-500"
+                                  }`}
+                                >
+                                  {lesson.title}
+                                </span>
+                              </span>
+
+                              <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500 tabular-nums">
+                                {lesson.isFreePreview && !isEnrolledActive && (
+                                  <span className="font-semibold text-brand-700">
+                                    Preview
+                                  </span>
+                                )}
+                                <span>{lesson.durationLabel}</span>
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Mentor Info */}
+          {course.instructorName && (
+            <section className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6">
+              {isSafeDisplayUrl(course.instructorPhoto) && (
+                <img
+                  src={course.instructorPhoto}
+                  alt={course.instructorName}
+                  referrerPolicy="no-referrer"
+                  className="h-14 w-14 rounded-full object-cover"
+                />
+              )}
+              <div>
+                <p className="text-xs text-slate-500">Mentor Kelas</p>
+                <p className="text-base font-bold text-slate-900">
+                  {course.instructorName}
+                </p>
+                {course.instructorRole && (
+                  <p className="text-xs text-slate-600">{course.instructorRole}</p>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Sticky Sidebar CTA */}
+        <aside className="lg:col-span-4">
+          <div className="sticky top-24 space-y-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <p className="text-xs text-slate-500">Biaya Akses Selamanya</p>
+              <p
+                className={`mt-1 font-mono text-3xl font-extrabold tabular-nums ${
+                  course.price <= 0 ? "text-brand-700" : "text-slate-900"
+                }`}
+              >
+                {course.price <= 0 ? "Gratis" : formatRupiah(course.price)}
+              </p>
+
+              {isEnrolledActive && (
+                <div className="mt-4">
+                  <div className="flex justify-between text-xs font-semibold text-slate-600 tabular-nums">
+                    <span>Progres belajar</span>
+                    <span>{course.progressPercent}%</span>
+                  </div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-brand-700"
+                      style={{ width: `${course.progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {enrollMessage && (
+                <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
+                  {enrollMessage}
+                </div>
+              )}
+
+              {enrollError && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800"
+                >
+                  {enrollError}
+                </div>
+              )}
+
+              <div className="mt-5 space-y-2.5">
+                {isEnrolledActive ? (
+                  <Link
+                    to={`/belajar/${course.slug}/play`}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-800"
+                  >
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    <span>Lanjut Belajar</span>
+                  </Link>
+                ) : isPending ? (
+                  <>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      Pendaftaran Anda berstatus <strong>Menunggu Konfirmasi</strong>.
+                      Upload bukti pembayaran di Dashboard Siswa agar admin dapat memverifikasi dan membuka seluruh video.
+                    </div>
+                    <Link
+                      to="/belajar/dashboard?tab=pembayaran"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-800"
+                    >
+                      <span>Upload Bukti di Dashboard</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                    <a
+                      href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                        `Halo Admin ARIDEV, saya sudah mendaftar kelas video *${course.title}* (${formatRupiah(
+                          course.price
+                        )}). Nama: ${student?.fullName ?? "-"} (${student?.email ?? "-"}). Mohon konfirmasi aktivasi akses kelas.`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Tanya Admin via WhatsApp</span>
+                    </a>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={enrolling}
+                    onClick={() => void handleEnroll()}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+                  >
+                    <span>
+                      {enrolling
+                        ? "Memproses..."
+                        : course.price <= 0
+                        ? "Mulai Belajar Gratis"
+                        : "Daftar Kelas Ini"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+
+                <Link
+                  to={`/belajar/${course.slug}/play`}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  <Play className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+                  <span>Buka Ruang Video (Preview Gratis)</span>
+                </Link>
+              </div>
+
+              <ul className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
+                <li className="tabular-nums">• {course.lessonCount} materi video terstruktur</li>
+                <li>• Catatan pribadi &amp; diskusi Q&amp;A tiap video</li>
+                <li>• Lampiran source code / checklist materi</li>
+                <li>• Sertifikat kelulusan otomatis saat 100%</li>
+              </ul>
+            </div>
+
+            {showAuthModal && !student && (
+              <BelajarAuthForm
+                compact
+                defaultMode="register"
+                onSuccess={() => {
+                  setShowAuthModal(false);
+                }}
+              />
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

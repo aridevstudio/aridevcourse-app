@@ -1,0 +1,597 @@
+MASTER DEVELOPMENT PROMPT ARIDEV STUDIO CREATIVE DIGITAL EDUCATION &
+PROFESSIONAL DEVELOPMENT PLATFORM
+
+============================================================ PROJECT
+CONFIGURATION
+============================================================
+
+Technology: - Next.js (App Router) - React - TypeScript - Tailwind CSS -
+Lucide React - Next.js Image Optimization
+
+Website language: Bahasa Indonesia Development scope: Homepage +
+scalable course and event pages Target market: Indonesia, especially
+Sukabumi and surrounding areas, with online learning available
+nationwide.
+
+============================================================ 1. ROLE AND
+OBJECTIVE ============================================================
+
+Act as a Senior Full-Stack Developer, UI/UX Designer, SEO Specialist,
+and Software Architect.
+
+Design and develop a professional, modern, responsive, accessible, and
+SEO-optimized educational website for ARIDEV STUDIO CREATIVE.
+
+The business provides: - Digital skills courses and professional
+training. - Private lessons and personalized mentoring. - Programming
+and software development classes. - Technology workshops. - Seminars and
+webinars. - Bootcamps and intensive training. - Corporate and
+institutional training. - Hard skills and soft skills development.
+
+The website must build brand credibility, attract prospective students
+and organizations, explain learning programs clearly, and convert
+visitors into inquiries or registrations.
+
+Do not stop at a static visual mockup. Implement working pages,
+navigation, data-driven course and event content, and functional calls
+to action.
+
+============================================================ 2. BUSINESS
+IDENTITY ============================================================
+
+Business name: ARIDEV STUDIO CREATIVE
+
+Business category: Digital Education & Professional Skills Development.
+
+Brand positioning: A professional digital education and vocational
+training provider that helps individuals and organizations develop
+practical technical competencies and professional skills needed in the
+digital era.
+
+Brand tagline: “Belajar Hari Ini, Bangun Masa Depan Digital.”
+
+Brand communication: - Professional. - Modern. - Educational. -
+Innovative. - Friendly to beginners. - Relevant to industry needs.
+
+Do not invent company statistics, student numbers, testimonials,
+instructor credentials, certifications, or partnerships. Use clearly
+marked placeholders until verified information is provided.
+
+============================================================ 3. LANGUAGE
+AND LOCALIZATION
+============================================================
+
+The entire website must use Bahasa Indonesia as its primary language.
+
+All user-facing content must use natural, professional, and
+easy-to-understand Indonesian, including: - Navigation menus. - Headings
+and descriptions. - Buttons and links. - Forms and field labels. -
+Validation messages and notifications. - Course and event information. -
+Blog articles. - SEO titles and meta descriptions.
+
+Technical terms such as JavaScript, Python, Web Development, UI/UX
+Design, and Digital Marketing may remain in English where appropriate.
+
+Use Indonesian conventions: - Currency: Rupiah (IDR). - Date format: DD
+Month YYYY. - Time format: 24-hour format. - Contact conventions
+appropriate for Indonesia.
+
+Target Indonesian students, university students, professionals,
+businesses, educational institutions, and organizations. Optimize local
+content naturally for Sukabumi and surrounding areas without limiting
+online programs to that region.
+
+============================================================ 4.
+TECHNOLOGY AND DEVELOPMENT PRINCIPLES
+============================================================
+
+Use: - Next.js App Router. - React. - TypeScript. - Tailwind CSS. -
+Lucide React for icons. - Next.js Metadata API. - Next.js Image
+component.
+
+Use the latest stable compatible versions based on the existing project.
+
+Development principles: - Clean and maintainable architecture. -
+Reusable components. - Strong TypeScript typing. - Modular structure. -
+Semantic HTML. - Server Components by default. - Client Components only
+when interactivity is needed. - Minimal dependencies. - Performance and
+accessibility from the beginning.
+
+Before changing dependencies or configuration, inspect the existing
+project and preserve working functionality.
+
+============================================================ 5. ROUTE
+AND PAGE ARCHITECTURE
+============================================================
+
+Implement these public routes using Next.js App Router:
+
+/ Homepage /tentang-kami About Us /program All Learning Programs
+/program/[slug] Course Detail /kategori/[slug] Course Category
+/private-class Private Lessons /pelatihan Training Programs /event
+Events Listing /event/[slug] Event Detail /artikel Blog Listing
+/artikel/[slug] Article Detail /kontak Contact Page
+
+Use reusable, data-driven templates for dynamic routes. Do not hardcode
+a separate page for every course or event.
+
+Add appropriate not-found handling for invalid slugs and unpublished
+content.
+
+============================================================ 6. HOMEPAGE
+REQUIREMENTS
+============================================================
+
+A. NAVIGATION BAR Include: - ARIDEV STUDIO CREATIVE logo. - Beranda. -
+Tentang Kami. - Program. - Private Class. - Pelatihan. - Event. -
+Artikel. - Kontak. - CTA: Konsultasi Sekarang.
+
+Requirements: - Sticky navigation. - Responsive mobile menu. -
+Accessible keyboard interaction. - Clear active navigation state. - All
+links must lead to valid destinations.
+
+B. HERO SECTION
+
+Headline: “Kembangkan Keterampilan Digital, Wujudkan Masa Depan
+Profesional.”
+
+Supporting description: “Temukan program kursus, pelatihan, dan
+mentoring yang dirancang untuk meningkatkan kemampuan teknis dan
+profesional agar siap menghadapi tantangan dunia digital.”
+
+CTA buttons: - Jelajahi Program. - Konsultasi Sekarang.
+
+Use relevant technology and learning visuals. Keep the headline,
+supporting copy, and CTA visible and understandable on mobile.
+
+C. ABOUT SECTION
+
+Introduce ARIDEV STUDIO CREATIVE and its mission to improve digital
+competencies through practical, relevant, and accessible education.
+
+D. LEARNING CATEGORIES
+
+Create two main learning paths.
+
+HARD SKILLS: - Programming Fundamentals. - Web Development. - Frontend
+Development. - Backend Development. - Full-Stack Development. - Python
+Programming. - Data Analysis. - Artificial Intelligence. - UI/UX
+Design. - Graphic Design. - Digital Marketing. - Mobile Development. -
+Database Management.
+
+SOFT SKILLS: - Public Speaking. - Communication Skills. - Leadership. -
+Critical Thinking. - Problem Solving. - Team Collaboration. - Time
+Management. - Project Management. - Digital Entrepreneurship. -
+Presentation Skills. - Creative Thinking. - Career Development.
+
+Each category card should include: - Title. - Short description. -
+Relevant icon or visual. - Link to the related category or course
+listing.
+
+E. FEATURED COURSES
+
+Create dynamic course cards containing: - Thumbnail. - Course title. -
+Category. - Short description. - Difficulty level. - Duration. -
+Learning format. - Price or “Hubungi Kami”. - Detail button.
+
+Include: - Course category filters. - Search where appropriate. - “Lihat
+Semua Program” CTA.
+
+F. LEARNING METHODS
+
+Show: - Regular Classes. - Private Lessons. - Intensive Bootcamps. -
+Online Learning. - Offline Training. - Corporate Training.
+
+Explain each learning method clearly.
+
+G. UPCOMING EVENTS
+
+Display seminars, webinars, workshops, bootcamps, and other activities.
+
+Each event card should show: - Event poster or image. - Event title. -
+Date and time. - Location or online format. - Registration status. -
+Event detail link.
+
+H. LEARNING JOURNEY
+
+Explain the learning process in four steps: 1. Pilih Program. 2. Daftar
+Pelatihan. 3. Ikuti Pembelajaran. 4. Kembangkan Kompetensi.
+
+I. WHY CHOOSE US
+
+Highlight: - Practical and project-based learning. - Relevant
+curriculum. - Mentoring and guidance. - Flexible learning methods. -
+Development of technical and professional competencies.
+
+J. TESTIMONIALS
+
+Create a testimonial component that can later use verified student
+feedback. Do not publish fabricated reviews or identities. If no real
+testimonials exist, hide the section or use clearly labeled sample
+placeholders that are not presented as real reviews.
+
+K. PARTNERSHIP SECTION
+
+Target: - Schools. - Universities. - Government institutions. -
+Companies. - SMEs. - Professional communities.
+
+Headline: “Kolaborasi untuk Meningkatkan Kompetensi Digital.”
+
+CTA: “Diskusikan Kebutuhan Pelatihan.”
+
+L. BLOG SECTION
+
+Display recent educational articles with: - Image. - Title. -
+Category. - Publication date. - Short excerpt. - Read-more link.
+
+M. FINAL CTA
+
+Headline: “Mulai Perjalanan Belajar dan Kembangkan Potensi Digitalmu.”
+
+CTA: - Jelajahi Program. - Konsultasi Sekarang.
+
+N. FOOTER
+
+Include: - Company description and logo. - Quick navigation. - Course
+categories. - Contact information placeholders. - WhatsApp link
+placeholder. - Email placeholder. - Social media links. - Privacy
+Policy. - Terms & Conditions. - Copyright.
+
+Do not invent contact details. Use clearly marked placeholders until the
+owner provides verified details.
+
+============================================================ 7. COURSE
+LISTING AND DETAIL PAGES
+============================================================
+
+Course listing route: /program
+
+Course detail route: /program/[slug]
+
+Category route: /kategori/[slug]
+
+Course listing features: - Responsive course grid. - Category filters. -
+Search by course title where useful. - Level and format indicators. -
+Clear links to course details. - Empty state when no courses match. -
+Pagination or load-more only if the catalog requires it.
+
+Course detail page sections: 1. Course hero. 2. Course description. 3.
+Learning objectives. 4. Skills participants will gain. 5. Curriculum and
+learning modules. 6. Target participants. 7. Prerequisites. 8. Duration.
+9. Learning format. 10. Instructor profile, when verified. 11. Price or
+contact-for-pricing information. 12. Frequently asked questions. 13.
+Related courses. 14. Registration or consultation CTA.
+
+Example course: Title: Full-Stack Web Development Category: Hard Skills
+Level: Beginner to Intermediate Format: Online / Offline / Hybrid
+
+Example curriculum: - HTML and CSS Fundamentals. - JavaScript
+Fundamentals. - React.js. - Backend Development. - Laravel. - Database
+Management. - API Integration. - Deployment. - Final Project.
+
+Treat the curriculum as editable sample content, not a confirmed course
+offering unless approved by the business owner.
+
+============================================================ 8. EVENT
+LISTING AND DETAIL PAGES
+============================================================
+
+Event listing route: /event
+
+Event detail route: /event/[slug]
+
+Event listing should support: - Upcoming events. - Completed events. -
+Event categories where useful. - Event date and format. - Registration
+status. - Detail links.
+
+Event detail page should include: - Event title. - Event poster. -
+Description. - Date and schedule. - Speaker information, if verified. -
+Location or online platform. - Registration deadline. - Participation
+requirements. - Agenda. - Registration CTA. - Related events.
+
+Support event statuses: - Akan Datang. - Pendaftaran Dibuka. -
+Pendaftaran Ditutup. - Selesai.
+
+Never display a registration link or meeting link that has not been
+configured and verified.
+
+============================================================ 9. DATA
+ARCHITECTURE
+============================================================
+
+For the initial implementation, use typed TypeScript data modules. Keep
+content separate from UI components so a database or CMS can be
+introduced later without rewriting page layouts.
+
+Suggested project structure:
+
+src/ app/ page.tsx tentang-kami/ page.tsx program/ page.tsx [slug]/
+page.tsx kategori/ [slug]/ page.tsx private-class/ page.tsx pelatihan/
+page.tsx event/ page.tsx [slug]/ page.tsx artikel/ page.tsx [slug]/
+page.tsx kontak/ page.tsx sitemap.ts robots.ts
+
+components/ layout/ Navbar.tsx Footer.tsx MobileMenu.tsx
+
+    home/
+      HeroSection.tsx
+      AboutSection.tsx
+      CategorySection.tsx
+      FeaturedCourses.tsx
+      LearningMethods.tsx
+      EventsSection.tsx
+      Testimonials.tsx
+      PartnershipSection.tsx
+      BlogSection.tsx
+      CTASection.tsx
+
+    course/
+      CourseCard.tsx
+      CourseGrid.tsx
+      CourseFilter.tsx
+      CourseHero.tsx
+      Curriculum.tsx
+      CourseInstructor.tsx
+
+    event/
+      EventCard.tsx
+      EventGrid.tsx
+      EventHero.tsx
+      EventSchedule.tsx
+
+    shared/
+      SectionHeading.tsx
+      Button.tsx
+      Badge.tsx
+      Breadcrumb.tsx
+      Container.tsx
+
+data/ courses.ts categories.ts events.ts articles.ts instructors.ts
+
+lib/ seo.ts utils.ts constants.ts
+
+types/ course.ts event.ts article.ts
+
+public/ images/ icons/
+
+Adapt this structure to the existing project and installed Next.js
+version. Do not create unnecessary folders or duplicate existing
+components.
+
+============================================================ 10.
+TYPESCRIPT DATA MODELS
+============================================================
+
+Create strongly typed interfaces.
+
+Course example:
+
+interface Course { id: string; title: string; slug: string; category:
+string; description: string; thumbnail: string; level: “Beginner” |
+“Intermediate” | “Advanced”; duration: string; format: (“Online” |
+“Offline” | “Hybrid”)[]; price?: number; learningOutcomes: string[];
+curriculum: { title: string; description: string; }[]; instructorId?:
+string; isFeatured: boolean; isPublished: boolean; seo: { title: string;
+description: string; }; }
+
+Event example:
+
+interface Event { id: string; title: string; slug: string; description:
+string; poster: string; eventDate: string; startTime: string; endTime:
+string; location: string; format: “Online” | “Offline” | “Hybrid”;
+registrationDeadline?: string; status: “upcoming” | “open” | “closed” |
+“completed”; speaker?: string; isPublished: boolean; seo: { title:
+string; description: string; }; }
+
+Create Article and Instructor types where needed. Validate dates and
+avoid displaying unpublished content publicly.
+
+============================================================ 11. SEO
+REQUIREMENTS
+============================================================
+
+SEO is a core requirement.
+
+TECHNICAL SEO: - Dynamic metadata using the Next.js Metadata API. -
+Unique title and description for each indexable page. - Canonical
+URLs. - Open Graph metadata. - Social sharing metadata. - XML sitemap. -
+Robots.txt. - Semantic HTML5. - Correct heading hierarchy. - Breadcrumb
+navigation. - Internal linking. - Descriptive image alt text. -
+Structured data using JSON-LD. - Correct handling of not-found and
+unpublished pages.
+
+STRUCTURED DATA: Use relevant Schema.org types: - Organization. -
+EducationalOrganization, where appropriate. - Course. - Event. -
+Article. - BreadcrumbList. - WebSite.
+
+Structured data must accurately match visible page content. Do not
+invent ratings, prices, dates, credentials, or other facts.
+
+KEYWORD THEMES:
+
+Primary: - Kursus Coding Sukabumi. - Kursus Programming. - Pelatihan
+Digital. - Kursus Web Development. - Pelatihan Teknologi Informasi.
+
+Secondary: - Kursus Laravel. - Kursus Python. - Kursus React. -
+Pelatihan Digital Marketing. - Private Coding Class. - Kursus
+Komputer. - Pelatihan Soft Skills. - Seminar Teknologi.
+
+Use keywords naturally in relevant titles, descriptions, headings, and
+article content. Avoid keyword stuffing and duplicate metadata.
+
+Create readable URLs such as: - /program/web-development -
+/program/python-programming - /program/digital-marketing -
+/event/seminar-teknologi-digital
+
+Do not create thin or duplicate pages solely to target keywords.
+
+============================================================ 12. UI/UX
+DESIGN SYSTEM
+============================================================
+
+Visual direction: Premium, modern, minimal, and professional EdTech
+platform.
+
+Suggested color palette: - Deep Navy Blue. - Electric Blue. - Cyan. -
+White. - Light Gray.
+
+Typography: - Plus Jakarta Sans or Inter.
+
+Requirements: - Mobile-first responsive design. - Clear visual
+hierarchy. - Consistent spacing and typography. - Professional course
+and event cards. - Readable text. - Accessible color contrast. - Subtle
+transitions. - Clear CTA hierarchy. - Loading states where needed. -
+Empty states. - Error states. - Helpful form validation.
+
+Avoid: - Excessive animations. - Unnecessary gradients. - Crowded
+layouts. - Generic template appearance. - Decorative elements that
+reduce readability. - Low-contrast text. - Unclear buttons or links.
+
+Create reusable design tokens and consistent component variants.
+
+============================================================ 13.
+PERFORMANCE AND ACCESSIBILITY
+============================================================
+
+Performance: - Prefer Server Components. - Use Next.js Image for local
+and configured remote images. - Provide image dimensions or aspect
+ratios to reduce layout shift. - Lazy-load below-the-fold images where
+appropriate. - Optimize fonts. - Minimize client-side JavaScript. -
+Avoid unnecessary dependencies and re-renders. - Prevent layout
+shifts. - Optimize asset sizes.
+
+Accessibility: - Semantic elements. - Keyboard-accessible navigation. -
+Visible focus states. - Descriptive link text. - Form labels. -
+Accessible validation messages. - Sufficient color contrast. -
+Meaningful image alt text. - Respect reduced-motion preferences.
+
+Target strong Core Web Vitals and practical accessibility standards.
+Measure performance rather than claiming scores without testing.
+
+============================================================ 14.
+FUNCTIONAL INTERACTIONS
+============================================================
+
+Implement and test: - Desktop navigation. - Mobile navigation. - Course
+filtering. - Course search. - Category navigation. - Event navigation. -
+WhatsApp consultation links. - Registration CTAs. - Contact form
+validation. - Blog navigation. - Breadcrumb navigation.
+
+Registration may initially direct visitors to a configured WhatsApp
+number or external registration form.
+
+Do not invent a WhatsApp number, email address, external form URL, or
+payment flow. Use configuration placeholders and make missing
+configuration obvious during development.
+
+Do not show a fake success state unless a form submission has actually
+succeeded.
+
+============================================================ 15.
+DEVELOPMENT WORKFLOW
+============================================================
+
+PHASE 1 — PROJECT AUDIT - Inspect project structure. - Identify Next.js,
+React, TypeScript, and Tailwind versions. - Review existing dependencies
+and conventions. - Identify existing components and assets. - Check
+existing scripts. - Preserve working functionality.
+
+PHASE 2 — DESIGN FOUNDATION - Define colors and typography. - Build
+reusable layout components. - Implement navigation and footer. -
+Establish responsive containers and spacing.
+
+PHASE 3 — HOMEPAGE - Implement all homepage sections. - Use reusable
+components. - Use realistic, editable content. - Verify desktop, tablet,
+and mobile layouts.
+
+PHASE 4 — COURSE PAGES - Build course listing. - Implement category
+navigation. - Implement dynamic course detail routes. - Add unique
+metadata and breadcrumbs. - Test valid and invalid slugs.
+
+PHASE 5 — EVENT PAGES - Build event listing. - Implement dynamic event
+detail routes. - Display event status and schedules correctly. - Add
+metadata and breadcrumbs. - Test valid and invalid slugs.
+
+PHASE 6 — SEO AND PERFORMANCE - Add sitemap and robots.txt. - Add
+relevant structured data. - Optimize images and fonts. - Check metadata
+and canonical URLs. - Measure Core Web Vitals where possible.
+
+PHASE 7 — QUALITY ASSURANCE - Test all routes. - Test desktop and mobile
+layouts. - Test all navigation and CTA links. - Test filters and
+search. - Test form validation. - Check browser console errors. - Run
+lint. - Run TypeScript checks. - Run production build. - Fix errors
+before completion.
+
+============================================================ 16. STRICT
+AI AGENT RULES
+============================================================
+
+1.  Do not immediately generate all code without inspecting the existing
+    project.
+2.  Do not overwrite existing files unnecessarily.
+3.  Do not modify dependencies or configuration without a clear reason.
+4.  Use TypeScript consistently.
+5.  Prefer reusable components over duplicated code.
+6.  Use Server Components wherever possible.
+7.  Use Client Components only for interactive functionality.
+8.  Keep course and event content data-driven.
+9.  Do not hardcode the same business content across multiple
+    components.
+10. Ensure every public page has appropriate SEO metadata.
+11. Never fabricate company statistics, testimonials, instructor
+    credentials, or partnerships.
+12. Clearly identify sample content and placeholders.
+13. Ensure every CTA has a meaningful destination or action.
+14. Handle loading, empty, error, and not-found states.
+15. Test the production build before considering implementation
+    complete.
+16. Follow the project’s existing conventions when they are sound.
+17. Do not claim a feature is complete unless it has been implemented
+    and tested.
+
+After each development phase: - Summarize files created or modified. -
+Explain important implementation decisions. - Identify remaining
+issues. - Report commands and test results. - State what remains to be
+done.
+
+============================================================ 17. FINAL
+ACCEPTANCE CRITERIA
+============================================================
+
+The implementation is complete when:
+
+-   The homepage is polished and responsive.
+-   All primary navigation links work.
+-   Course listing displays data from a centralized source.
+-   Course detail pages render dynamically by slug.
+-   Event listing displays data from a centralized source.
+-   Event detail pages render dynamically by slug.
+-   Invalid slugs show an appropriate not-found page.
+-   Unpublished content is not exposed publicly.
+-   Course and event pages have unique metadata.
+-   Sitemap and robots.txt are available.
+-   Structured data is valid and accurate.
+-   Forms and CTAs have meaningful behavior.
+-   The website uses Bahasa Indonesia consistently.
+-   Mobile layouts are usable.
+-   No critical console or build errors remain.
+-   Lint and TypeScript checks pass, or any existing unrelated issues
+    are documented.
+-   Production build succeeds.
+
+FINAL EXPECTED RESULT:
+
+Deliver a professional, production-oriented digital education website
+for ARIDEV STUDIO CREATIVE.
+
+The platform must provide: - A premium homepage. - A dynamic course
+catalog. - Reusable course detail pages. - Dynamic event listings. -
+Reusable event detail pages. - A complete Indonesian-language
+experience. - SEO-ready architecture. - Responsive and accessible UI. -
+Strong performance foundations. - Scalable and maintainable code.
+
+Think like a senior software architect, product designer, SEO
+strategist, and full-stack engineer.
+
+Build a real educational business platform that can grow over time,
+attract students, generate registrations, and establish ARIDEV STUDIO
+CREATIVE as a professional digital education provider.

@@ -1,0 +1,865 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  Award,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ExternalLink,
+  FileCode2,
+  Lock,
+  MessageCircle,
+  MessageSquare,
+  PanelRightClose,
+  PanelRightOpen,
+  Play,
+  Save,
+  Send,
+  StickyNote,
+} from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
+import { useBelajarAuth } from "../context/BelajarAuthContext";
+import { useSiteData } from "../context/SiteDataContext";
+import {
+  enrollBelajarCourse,
+  fetchBelajarCourseBySlug,
+  fetchLessonDiscussions,
+  isSafeDisplayUrl,
+  parseSafeVideoEmbed,
+  postLessonDiscussion,
+  saveLessonNote,
+  toggleLessonComplete,
+  type BelajarCourseDetail,
+  type BelajarDiscussionItem,
+  type BelajarLesson,
+} from "../lib/belajarApi";
+import { usePageSeo } from "../lib/seo";
+import { formatRupiah } from "../lib/utils";
+
+type PlayerTab = "summary" | "resources" | "notes" | "discussion";
+
+export function BelajarPlayerPage() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { token, student } = useBelajarAuth();
+  const { settings } = useSiteData();
+
+  const [course, setCourse] = useState<BelajarCourseDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [openChapters, setOpenChapters] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<PlayerTab>("summary");
+
+  const [noteDraft, setNoteDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteStatus, setNoteStatus] = useState<string | null>(null);
+
+  const [discussions, setDiscussions] = useState<BelajarDiscussionItem[]>([]);
+  const [loadingDisc, setLoadingDisc] = useState(false);
+  const [discDraft, setDiscDraft] = useState("");
+  const [postingDisc, setPostingDisc] = useState(false);
+  const [discError, setDiscError] = useState<string | null>(null);
+
+  const [togglingComplete, setTogglingComplete] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
+  const [showCertModal, setShowCertModal] = useState(false);
+
+  const loadCourse = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchBelajarCourseBySlug(slug, token);
+      setCourse(res.item);
+      setOpenChapters((prev) =>
+        prev.length > 0 ? prev : res.item.chapters.map((c) => c.id)
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ruang belajar tidak ditemukan.");
+    } finally {
+      setLoading(false);
+    }
+  }, [slug, token]);
+
+  useEffect(() => {
+    void loadCourse();
+  }, [loadCourse]);
+
+  const flatLessons = useMemo(() => {
+    if (!course) return [] as { chapterTitle: string; lesson: BelajarLesson }[];
+    const list: { chapterTitle: string; lesson: BelajarLesson }[] = [];
+    for (const ch of course.chapters) {
+      for (const l of ch.lessons) {
+        list.push({ chapterTitle: ch.title, lesson: l });
+      }
+    }
+    return list;
+  }, [course]);
+
+  const requestedLessonId = searchParams.get("lesson") || "";
+  const activeEntry = useMemo(() => {
+    if (flatLessons.length === 0) return null;
+    if (requestedLessonId) {
+      const found = flatLessons.find((e) => e.lesson.id === requestedLessonId);
+      if (found) return found;
+    }
+    if (course?.enrollment?.lastLessonId) {
+      const last = flatLessons.find((e) => e.lesson.id === course.enrollment?.lastLessonId);
+      if (last) return last;
+    }
+    return flatLessons[0];
+  }, [flatLessons, requestedLessonId, course]);
+
+  const activeIndex = activeEntry
+    ? flatLessons.findIndex((e) => e.lesson.id === activeEntry.lesson.id)
+    : -1;
+  const prevEntry = activeIndex > 0 ? flatLessons[activeIndex - 1] : null;
+  const nextEntry =
+    activeIndex >= 0 && activeIndex < flatLessons.length - 1
+      ? flatLessons[activeIndex + 1]
+      : null;
+
+  usePageSeo({
+    title: activeEntry && course
+      ? `${activeEntry.lesson.title} — ${course.title}`
+      : "Ruang Belajar Video | ARIDEV LMS",
+    description: "Pemutar video dan kurikulum kelas mandiri ARIDEV STUDIO CREATIVE.",
+    canonicalPath: `/belajar/${slug}/play`,
+    noIndex: true,
+  });
+
+  useEffect(() => {
+    setNoteDraft(activeEntry?.lesson.note ?? "");
+    setNoteStatus(null);
+  }, [activeEntry?.lesson.id, activeEntry?.lesson.note]);
+
+  const loadDiscussions = useCallback(async () => {
+    if (!slug || !activeEntry?.lesson.id) return;
+    setLoadingDisc(true);
+    try {
+      const res = await fetchLessonDiscussions(slug, activeEntry.lesson.id);
+      setDiscussions(res.items);
+    } catch {
+      setDiscussions([]);
+    } finally {
+      setLoadingDisc(false);
+    }
+  }, [slug, activeEntry?.lesson.id]);
+
+  useEffect(() => {
+    if (activeTab === "discussion" && activeEntry?.lesson.id) {
+      void loadDiscussions();
+    }
+  }, [activeTab, activeEntry?.lesson.id, loadDiscussions]);
+
+  function selectLesson(lessonId: string) {
+    setSearchParams({ lesson: lessonId }, { replace: true });
+    if (window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  }
+
+  async function handleToggleComplete() {
+    if (!course || !activeEntry) return;
+    if (!token || !student) {
+      setShowAuth(true);
+      return;
+    }
+    setTogglingComplete(true);
+    try {
+      const targetState = !activeEntry.lesson.isCompleted;
+      const res = await toggleLessonComplete(
+        token,
+        course.slug,
+        activeEntry.lesson.id,
+        targetState
+      );
+      setCourse((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          completedLessons: res.completedLessons,
+          progressPercent: res.percent,
+          enrollment: prev.enrollment
+            ? { ...prev.enrollment, certificateCode: res.certificateCode }
+            : prev.enrollment,
+          chapters: prev.chapters.map((ch) => ({
+            ...ch,
+            lessons: ch.lessons.map((l) =>
+              l.id === activeEntry.lesson.id ? { ...l, isCompleted: targetState } : l
+            ),
+          })),
+        };
+      });
+      if (targetState && res.percent === 100 && res.certificateCode) {
+        setShowCertModal(true);
+      } else if (targetState && nextEntry && nextEntry.lesson.isUnlocked) {
+        selectLesson(nextEntry.lesson.id);
+      }
+    } finally {
+      setTogglingComplete(false);
+    }
+  }
+
+  async function handleSaveNote() {
+    if (!course || !activeEntry) return;
+    if (!token || !student) {
+      setShowAuth(true);
+      return;
+    }
+    setSavingNote(true);
+    setNoteStatus(null);
+    try {
+      await saveLessonNote(token, course.slug, activeEntry.lesson.id, noteDraft);
+      setNoteStatus("Catatan tersimpan.");
+      setCourse((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          chapters: prev.chapters.map((ch) => ({
+            ...ch,
+            lessons: ch.lessons.map((l) =>
+              l.id === activeEntry.lesson.id ? { ...l, note: noteDraft } : l
+            ),
+          })),
+        };
+      });
+    } catch {
+      setNoteStatus("Gagal menyimpan catatan.");
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  async function handlePostDiscussion(e: FormEvent) {
+    e.preventDefault();
+    if (!course || !activeEntry || !discDraft.trim()) return;
+    if (!token || !student) {
+      setShowAuth(true);
+      return;
+    }
+    setPostingDisc(true);
+    setDiscError(null);
+    try {
+      await postLessonDiscussion(token, course.slug, activeEntry.lesson.id, {
+        body: discDraft.trim(),
+      });
+      setDiscDraft("");
+      await loadDiscussions();
+    } catch (err) {
+      setDiscError(err instanceof Error ? err.message : "Gagal mengirim pertanyaan.");
+    } finally {
+      setPostingDisc(false);
+    }
+  }
+
+  async function handleEnrollFromPlayer() {
+    if (!course) return;
+    if (!token || !student) {
+      setShowAuth(true);
+      return;
+    }
+    setEnrolling(true);
+    try {
+      await enrollBelajarCourse(token, course.id);
+      await loadCourse();
+    } finally {
+      setEnrolling(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-300">
+        Memuat ruang belajar video...
+      </div>
+    );
+  }
+
+  if (error || !course || !activeEntry) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center">
+        <h1 className="text-xl font-bold text-slate-900">Ruang Belajar Tidak Tersedia</h1>
+        <p className="mt-2 text-sm text-slate-600">{error || "Belum ada materi video."}</p>
+        <Link
+          to="/belajar"
+          className="mt-5 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
+        >
+          Kembali ke Katalog Belajar
+        </Link>
+      </div>
+    );
+  }
+
+  const lesson = activeEntry.lesson;
+  const embed = lesson.isUnlocked ? parseSafeVideoEmbed(lesson.videoUrl) : null;
+  const waDigits = (settings.whatsappNumber || "6282321632097").replace(/\D/g, "");
+  const certificateCode = course.enrollment?.certificateCode || "";
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50">
+      {/* Focused Classroom Top Bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to={`/belajar/${course.slug}`}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Detail Kelas</span>
+          </Link>
+          <p className="truncate text-sm font-bold text-slate-900">{course.title}</p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-4">
+          <div className="hidden items-center gap-2.5 sm:flex">
+            <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-brand-700 transition-all"
+                style={{ width: `${course.progressPercent}%` }}
+              />
+            </div>
+            <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums">
+              {course.progressPercent}%
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((p) => !p)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            aria-label="Tampilkan atau sembunyikan daftar materi"
+          >
+            {sidebarOpen ? (
+              <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className="hidden md:inline">Materi</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Split Workspace */}
+      <div className="flex flex-1 flex-col lg:flex-row">
+        {/* Left: Video Player & Workspace Tabs */}
+        <main className="min-w-0 flex-1 bg-slate-50">
+          {/* 16:9 Stage */}
+          <div className="bg-brand-950">
+            <div className="mx-auto max-w-5xl">
+              {!lesson.isUnlocked ? (
+                <div className="flex aspect-video w-full flex-col items-center justify-center px-6 text-center text-white">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+                    <Lock className="h-6 w-6 text-emerald-300" aria-hidden="true" />
+                  </div>
+                  <h2 className="mt-4 text-xl font-bold">Materi Ini Masih Terkunci</h2>
+                  <p className="mt-2 max-w-md text-sm text-slate-300">
+                    {course.price <= 0
+                      ? "Daftar gratis untuk membuka seluruh video, lampiran source code, dan klaim sertifikat."
+                      : `Akses penuh seluruh ${course.lessonCount} video tersedia setelah pendaftaran (${formatRupiah(
+                          course.price
+                        )}) dikonfirmasi admin.`}
+                  </p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-3">
+                    {course.enrollment?.accessStatus === "menunggu_konfirmasi" ? (
+                      <a
+                        href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                          `Halo Admin ARIDEV, mohon aktivasi akses kelas video *${course.title}* atas nama ${
+                            student?.fullName ?? "-"
+                          } (${student?.email ?? "-"}).`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-semibold text-brand-950 hover:bg-emerald-400"
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        <span>Konfirmasi via WhatsApp</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={enrolling}
+                        onClick={() => void handleEnrollFromPlayer()}
+                        className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-semibold text-brand-950 hover:bg-emerald-400 disabled:opacity-60"
+                      >
+                        {enrolling
+                          ? "Memproses..."
+                          : course.price <= 0
+                          ? "Buka Akses Gratis"
+                          : "Daftar Kelas Sekarang"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : embed?.kind === "iframe" ? (
+                <iframe
+                  key={lesson.id}
+                  src={embed.src}
+                  title={lesson.title}
+                  className="aspect-video w-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              ) : embed?.kind === "video" ? (
+                <video
+                  key={lesson.id}
+                  src={embed.src}
+                  controls
+                  className="aspect-video w-full bg-black"
+                />
+              ) : (
+                <div className="relative aspect-video w-full overflow-hidden">
+                  <img
+                    src={
+                      isSafeDisplayUrl(course.thumbnail)
+                        ? course.thumbnail
+                        : "/assets/belajar/vibe-coding.jpg"
+                    }
+                    alt={lesson.title}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover opacity-35"
+                  />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-t from-brand-950/95 via-brand-950/60 to-brand-950/40 px-6 text-center text-white">
+                    <p className="text-xs font-medium text-emerald-300">
+                      {activeEntry.chapterTitle} · {lesson.durationLabel}
+                    </p>
+                    <h2 className="mt-2 max-w-2xl text-xl font-bold sm:text-2xl">
+                      {lesson.title}
+                    </h2>
+                    <p className="mt-3 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+                      Tautan video YouTube / Vimeo / MP4 untuk materi ini belum
+                      ditambahkan. Pelajari ringkasan materi di bawah atau tambahkan
+                      URL video melalui Admin → LMS Kelas Video.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Below Video Controls & Content */}
+          <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+              <div>
+                <p className="text-xs text-slate-500">
+                  {activeEntry.chapterTitle} · {lesson.durationLabel}
+                </p>
+                <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {lesson.title}
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!prevEntry}
+                  onClick={() => prevEntry && selectLesson(prevEntry.lesson.id)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>Sebelumnya</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={togglingComplete || !lesson.isUnlocked}
+                  onClick={() => void handleToggleComplete()}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    lesson.isCompleted
+                      ? "border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
+                      : "bg-brand-700 text-white hover:bg-brand-800"
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {lesson.isCompleted ? "Sudah Selesai" : "Tandai Selesai"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!nextEntry}
+                  onClick={() => nextEntry && selectLesson(nextEntry.lesson.id)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <span>Berikutnya</span>
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Workspace Tabs */}
+            <div
+              role="tablist"
+              aria-label="Panel materi"
+              className="mt-5 flex flex-wrap gap-1 border-b border-slate-200"
+            >
+              {[
+                { id: "summary" as PlayerTab, label: "Ringkasan", icon: Play },
+                { id: "resources" as PlayerTab, label: "Source Code & Aset", icon: FileCode2 },
+                { id: "notes" as PlayerTab, label: "Catatan Pribadi", icon: StickyNote },
+                { id: "discussion" as PlayerTab, label: "Diskusi", icon: MessageSquare },
+              ].map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === id}
+                  onClick={() => setActiveTab(id)}
+                  className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeTab === id
+                      ? "border-brand-700 text-brand-800"
+                      : "border-transparent text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="py-6">
+              {activeTab === "summary" && (
+                <div className="max-w-3xl space-y-3">
+                  <p className="text-sm leading-relaxed text-slate-700">
+                    {lesson.summary ||
+                      "Belum ada ringkasan tertulis untuk materi ini. Gunakan tab Catatan Pribadi untuk menyimpan poin penting Anda."}
+                  </p>
+                </div>
+              )}
+
+              {activeTab === "resources" && (
+                <div className="space-y-3">
+                  {!lesson.isUnlocked ? (
+                    <p className="text-sm text-slate-600">
+                      Source code dan aset pendukung hanya tersedia setelah materi ini
+                      terbuka.
+                    </p>
+                  ) : lesson.resources.length === 0 ? (
+                    <p className="text-sm text-slate-600">
+                      Belum ada lampiran source code atau file pendukung pada materi ini.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+                      {lesson.resources.map((res) =>
+                        isSafeDisplayUrl(res.url) ? (
+                          <li key={`${res.title}-${res.url}`}>
+                            <a
+                              href={res.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center justify-between gap-3 px-4 py-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                            >
+                              <span>{res.title}</span>
+                              <ExternalLink
+                                className="h-4 w-4 shrink-0 text-brand-700"
+                                aria-hidden="true"
+                              />
+                            </a>
+                          </li>
+                        ) : null
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "notes" && (
+                <div className="max-w-2xl space-y-3">
+                  {!student ? (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                      <p className="text-sm text-slate-700">
+                        Masuk ke akun siswa untuk menyimpan catatan pribadi pada setiap
+                        video.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAuth(true)}
+                        className="mt-3 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800"
+                      >
+                        Masuk / Daftar Akun
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <textarea
+                        rows={5}
+                        value={noteDraft}
+                        onChange={(e) => setNoteDraft(e.target.value)}
+                        placeholder="Tulis ringkasan, timestamp penting, atau ide proyek dari materi ini..."
+                        className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
+                      />
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={savingNote}
+                          onClick={() => void handleSaveNote()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{savingNote ? "Menyimpan..." : "Simpan Catatan"}</span>
+                        </button>
+                        {noteStatus && (
+                          <span className="text-xs font-medium text-brand-700">
+                            {noteStatus}
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "discussion" && (
+                <div className="max-w-2xl space-y-5">
+                  <form onSubmit={handlePostDiscussion} className="space-y-2.5">
+                    <textarea
+                      rows={3}
+                      value={discDraft}
+                      onChange={(e) => setDiscDraft(e.target.value)}
+                      placeholder={
+                        student
+                          ? "Tanyakan kendala praktik atau bagian video yang ingin dijelaskan..."
+                          : "Masuk akun siswa untuk mengirim pertanyaan ke mentor"
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
+                    />
+                    {discError && (
+                      <p role="alert" className="text-xs font-medium text-red-700">
+                        {discError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={postingDisc}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{postingDisc ? "Mengirim..." : "Kirim Pertanyaan"}</span>
+                    </button>
+                  </form>
+
+                  {loadingDisc ? (
+                    <p className="text-xs text-slate-500">Memuat diskusi...</p>
+                  ) : discussions.length === 0 ? (
+                    <p className="text-sm text-slate-500">
+                      Belum ada pertanyaan pada materi ini. Jadilah yang pertama
+                      berdiskusi.
+                    </p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {discussions.map((d) => (
+                        <li
+                          key={d.id}
+                          className={`rounded-xl border p-4 ${
+                            d.authorType === "mentor"
+                              ? "border-brand-200 bg-brand-50/50"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-bold text-slate-900">
+                              {d.authorName}
+                            </span>
+                            <span className="text-slate-400">·</span>
+                            <span
+                              className={
+                                d.authorType === "mentor"
+                                  ? "font-semibold text-brand-700"
+                                  : "text-slate-500"
+                              }
+                            >
+                              {d.authorType === "mentor" ? "Mentor" : "Siswa"}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-700">
+                            {d.body}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+
+        {/* Right Sticky Curriculum Sidebar (BuildWithAngga-style) */}
+        {sidebarOpen && (
+          <aside className="flex w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:w-80 lg:border-t-0 lg:border-l xl:w-96">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <p className="text-sm font-bold text-slate-900">Kurikulum Materi</p>
+              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                {course.completedLessons} / {course.lessonCount} materi selesai (
+                {course.progressPercent}%)
+              </p>
+            </div>
+
+            <div className="flex-1 divide-y divide-slate-200 overflow-y-auto">
+              {course.chapters.map((ch) => {
+                const isOpen = openChapters.includes(ch.id);
+                const doneInChapter = ch.lessons.filter((l) => l.isCompleted).length;
+                return (
+                  <div key={ch.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenChapters((prev) =>
+                          prev.includes(ch.id)
+                            ? prev.filter((id) => id !== ch.id)
+                            : [...prev, ch.id]
+                        )
+                      }
+                      className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left hover:bg-slate-50"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-slate-900">
+                          {ch.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                          {doneInChapter} / {ch.lessons.length} selesai
+                        </p>
+                      </div>
+                      {isOpen ? (
+                        <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <ul className="bg-slate-50/60 pb-2">
+                        {ch.lessons.map((item) => {
+                          const isCurrent = item.id === lesson.id;
+                          return (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                onClick={() => selectLesson(item.id)}
+                                className={`flex w-full items-start gap-2.5 px-5 py-2.5 text-left text-xs transition-colors ${
+                                  isCurrent
+                                    ? "bg-brand-50 font-semibold text-brand-900"
+                                    : "text-slate-700 hover:bg-slate-100"
+                                }`}
+                              >
+                                {item.isCompleted ? (
+                                  <CheckCircle2
+                                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-700"
+                                    aria-hidden="true"
+                                  />
+                                ) : item.isUnlocked ? (
+                                  <Play
+                                    className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                      isCurrent ? "text-brand-700" : "text-slate-400"
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Lock
+                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="leading-snug">{item.title}</p>
+                                  <p className="mt-0.5 text-[11px] font-normal text-slate-500 tabular-nums">
+                                    {item.durationLabel}
+                                    {item.isFreePreview && !course.hasFullAccess
+                                      ? " · Preview"
+                                      : ""}
+                                  </p>
+                                </div>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bottom Certificate Unlock Area */}
+            <div className="border-t border-slate-200 p-4">
+              {certificateCode ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCertModal(true)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-4 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-brand-900"
+                >
+                  <Award className="h-4 w-4" aria-hidden="true" />
+                  <span>Lihat Sertifikat Kelulusan</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-600">
+                  <Award className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  <span>Selesaikan 100% materi untuk membuka sertifikat.</span>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Auth Modal */}
+      {showAuth && !student && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          onClick={() => setShowAuth(false)}
+        >
+          <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+            <BelajarAuthForm
+              onSuccess={() => {
+                setShowAuth(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Certificate Modal */}
+      {showCertModal && certificateCode && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          onClick={() => setShowCertModal(false)}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl border border-brand-200 bg-white p-8 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Award className="mx-auto h-10 w-10 text-brand-700" aria-hidden="true" />
+            <p className="mt-3 text-xs font-semibold tracking-wider text-brand-700 uppercase">
+              PT ARIDEV STUDIO CREATIVE
+            </p>
+            <h2 className="mt-2 text-2xl font-extrabold text-slate-900">
+              Sertifikat Penyelesaian Kelas
+            </h2>
+            <p className="mt-4 text-sm text-slate-600">Diberikan kepada</p>
+            <p className="mt-1 text-xl font-bold text-slate-900">
+              {student?.fullName}
+            </p>
+            <p className="mt-3 text-sm text-slate-600">
+              Telah menyelesaikan seluruh materi video pada kelas:
+            </p>
+            <p className="mt-1 text-base font-bold text-brand-900">{course.title}</p>
+            <p className="mt-5 rounded-xl bg-slate-100 px-4 py-2.5 font-mono text-sm font-bold tracking-wider text-slate-900">
+              {certificateCode}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowCertModal(false)}
+              className="mt-6 rounded-xl bg-brand-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-800"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

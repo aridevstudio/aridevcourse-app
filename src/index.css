@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Brand palette derived from ARIDEV COURSE logo (Forest Green & Deep Charcoal) */
+  --color-brand-50: #effaf1;
+  --color-brand-100: #d9f2dd;
+  --color-brand-200: #b5e4be;
+  --color-brand-300: #84cf95;
+  --color-brand-400: #4cb567;
+  --color-brand-500: #249644;
+  --color-brand-600: #0f7a2d;
+  --color-brand-700: #066421;
+  --color-brand-800: #05501b;
+  --color-brand-900: #093d18;
+  --color-brand-950: #0a1612;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #066421;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

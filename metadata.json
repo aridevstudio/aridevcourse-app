@@ -1,0 +1,6 @@
+{
+  "name": "ARIDEV STUDIO CREATIVE",
+  "description": "Platform pendidikan digital dan pengembangan keterampilan profesional di Sukabumi dan seluruh Indonesia. Kursus pemrograman, pelatihan digital, private class, dan seminar teknologi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
