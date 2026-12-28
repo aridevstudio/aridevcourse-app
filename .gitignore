@@ -1,11 +1,11 @@
 node_modules/
-build/
-dist/
+/build/
+/dist/
 coverage/
 .DS_Store
 *.log
 .env*
 !.env.example
-data/
-server.js
-public/assets/uploads/
+/data/
+/server.js
+/public/assets/uploads/
