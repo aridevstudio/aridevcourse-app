@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Footer } from "./components/layout/Footer";
 import { Navbar } from "./components/layout/Navbar";
@@ -27,10 +27,34 @@ import { ProgramsPage } from "./pages/ProgramsPage";
 import { TrainingPage } from "./pages/TrainingPage";
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const isFirstRender = useRef(true);
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [pathname]);
+
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    const win = window as Window & {
+      dataLayer?: Record<string, unknown>[];
+      gtag?: (...args: unknown[]) => void;
+    };
+    const timer = window.setTimeout(() => {
+      const pagePath = `${pathname}${search}`;
+      win.dataLayer?.push({
+        event: "page_view",
+        page_path: pagePath,
+        page_location: window.location.href,
+        page_title: document.title,
+      });
+    }, 60);
+
+    return () => window.clearTimeout(timer);
+  }, [pathname, search]);
+
   return null;
 }
 

@@ -13,14 +13,14 @@ interface ProtectedVideoPlayerProps {
   watermarkEmail?: string;
 }
 
-// Gentle safe corner positions so watermark never obscures central video focus
+// Gentle safe corner positions so watermark never obscures central video focus or mobile controls
 const WATERMARK_POSITIONS = [
-  "top-6 left-5",
-  "top-6 right-5 text-right",
-  "bottom-16 left-5",
-  "bottom-16 right-5 text-right",
-  "top-1/2 left-6 -translate-y-1/2",
-  "top-1/2 right-6 -translate-y-1/2 text-right",
+  "top-3 left-3 sm:top-6 sm:left-5",
+  "top-3 right-3 text-right sm:top-6 sm:right-5",
+  "bottom-12 left-3 sm:bottom-16 sm:left-5",
+  "bottom-12 right-3 text-right sm:bottom-16 sm:right-5",
+  "top-1/2 left-3 -translate-y-1/2 sm:left-6",
+  "top-1/2 right-3 -translate-y-1/2 text-right sm:right-6",
 ] as const;
 
 export function ProtectedVideoPlayer({
@@ -93,10 +93,10 @@ export function ProtectedVideoPlayer({
                 e.stopPropagation();
                 showNotice("Tautan video ini hanya untuk pemutaran di dalam LMS.");
               }}
-              className="pointer-events-auto absolute top-0 right-0 left-0 z-10 h-14 cursor-default bg-transparent"
+              className="pointer-events-auto absolute top-0 right-0 left-0 z-10 h-10 cursor-default bg-transparent sm:h-12 md:h-14"
             />
 
-            {/* Bottom-right logo shield blocks 'Watch on YouTube' while leaving Fullscreen button clickable */}
+            {/* Bottom-right logo shield blocks 'Watch on YouTube' while leaving Fullscreen & Playbar clickable on mobile/tablet */}
             {embed.provider === "youtube" && (
               <div
                 aria-hidden="true"
@@ -106,7 +106,7 @@ export function ProtectedVideoPlayer({
                   e.stopPropagation();
                   showNotice("Video ini terkunci hanya untuk akun terdaftar.");
                 }}
-                className="pointer-events-auto absolute right-11 bottom-0 z-10 h-12 w-28 cursor-default bg-transparent"
+                className="pointer-events-auto absolute right-9 bottom-0 z-10 h-9 w-20 cursor-default bg-transparent sm:right-11 sm:h-11 sm:w-28"
               />
             )}
           </>
@@ -123,16 +123,16 @@ export function ProtectedVideoPlayer({
               e.preventDefault();
               showNotice("Video dilindungi dan tidak dapat diunduh.");
             }}
-            className="h-full w-full bg-black"
+            className="h-full w-full bg-black object-contain"
           />
         )}
 
         {/* Dynamic personal watermark overlay */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute z-20 max-w-[65%] transition-all duration-1000 ease-in-out ${WATERMARK_POSITIONS[posIndex]}`}
+          className={`pointer-events-none absolute z-20 max-w-[75%] transition-all duration-1000 ease-in-out sm:max-w-[65%] ${WATERMARK_POSITIONS[posIndex]}`}
         >
-          <p className="truncate font-mono text-[11px] font-semibold tracking-wide text-white/30 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] sm:text-xs">
+          <p className="truncate font-mono text-[10px] font-semibold tracking-wide text-white/30 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] sm:text-xs">
             {watermarkLabel}
           </p>
         </div>
@@ -141,7 +141,7 @@ export function ProtectedVideoPlayer({
         {shieldNotice && (
           <div
             role="status"
-            className="pointer-events-none absolute top-4 left-1/2 z-30 -translate-x-1/2 rounded-lg bg-slate-950/90 px-3.5 py-2 text-xs font-medium text-emerald-200 shadow-lg"
+            className="pointer-events-none absolute top-3 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-lg bg-slate-950/95 px-3 py-1.5 text-center text-[11px] font-medium text-emerald-200 shadow-lg sm:top-4 sm:px-3.5 sm:py-2 sm:text-xs"
           >
             {shieldNotice}
           </div>
@@ -149,11 +149,11 @@ export function ProtectedVideoPlayer({
       </div>
 
       {/* Subtle protection bar beneath video */}
-      <div className="flex items-center justify-between gap-2 bg-slate-950 px-4 py-1.5 text-[11px] text-slate-400">
-        <span className="inline-flex items-center gap-1.5 truncate">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-slate-950 px-3 py-2 text-[10px] text-slate-400 sm:flex-nowrap sm:px-4 sm:py-1.5 sm:text-[11px]">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <span className="truncate">
-            Video privat terproteksi khusus akun{" "}
+            Video privat akun{" "}
             <strong className="font-medium text-slate-200">
               {watermarkEmail || watermarkName || "terdaftar"}
             </strong>

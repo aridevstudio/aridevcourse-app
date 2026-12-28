@@ -84,7 +84,7 @@ export function usePageSeo(config: SeoConfig): void {
       description:
         "Lembaga pendidikan digital dan pelatihan keterampilan profesional untuk individu, mahasiswa, perusahaan, dan instansi di Sukabumi dan seluruh Indonesia.",
       url: baseUrl,
-      logo: `${baseUrl}/image/logo.png`,
+      logo: `${baseUrl}/assets/aistudio/Aridev_Course_Education_Logo_f51771a0.png`,
       ...(SITE_CONFIG.whatsappNumber
         ? { telephone: `+${SITE_CONFIG.whatsappNumber}` }
         : {}),

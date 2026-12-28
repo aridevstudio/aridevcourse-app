@@ -18,6 +18,7 @@ import {
   Save,
   Send,
   StickyNote,
+  X,
 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
@@ -53,7 +54,9 @@ export function BelajarPlayerPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
   const [openChapters, setOpenChapters] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<PlayerTab>("summary");
 
@@ -332,25 +335,31 @@ export function BelajarPlayerPage() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       {/* Focused Classroom Top Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link
             to={`/belajar/${course.slug}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-3"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Detail Kelas</span>
           </Link>
-          <p className="truncate text-sm font-bold text-slate-900">{course.title}</p>
+          <p className="truncate text-xs font-bold text-slate-900 sm:text-sm">
+            {course.title}
+          </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <span className="rounded-md bg-brand-50 px-2 py-1 font-mono text-[11px] font-semibold text-brand-800 tabular-nums sm:hidden">
+            {course.progressPercent}%
+          </span>
+
           <div className="hidden items-center gap-2.5 sm:flex">
             <progress
               value={course.progressPercent}
               max={100}
               aria-label="Progres belajar kelas"
-              className="h-2 w-28 overflow-hidden rounded-full [&::-moz-progress-bar]:bg-brand-700 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-brand-700 [&::-webkit-progress-value]:transition-all"
+              className="h-2 w-24 overflow-hidden rounded-full md:w-28 [&::-moz-progress-bar]:bg-brand-700 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-brand-700 [&::-webkit-progress-value]:transition-all"
             />
             <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums">
               {course.progressPercent}%
@@ -360,7 +369,7 @@ export function BelajarPlayerPage() {
           <button
             type="button"
             onClick={() => setSidebarOpen((p) => !p)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-3"
             aria-label="Tampilkan atau sembunyikan daftar materi"
           >
             {sidebarOpen ? (
@@ -368,7 +377,10 @@ export function BelajarPlayerPage() {
             ) : (
               <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
             )}
-            <span className="hidden md:inline">Materi</span>
+            <span className="hidden sm:inline">Materi</span>
+            <span className="font-mono text-[11px] text-slate-500 tabular-nums sm:hidden">
+              {activeIndex + 1}/{flatLessons.length}
+            </span>
           </button>
         </div>
       </header>
@@ -377,16 +389,18 @@ export function BelajarPlayerPage() {
       <div className="flex flex-1 flex-col lg:flex-row">
         {/* Left: Video Player & Workspace Tabs */}
         <main className="min-w-0 flex-1 bg-slate-50">
-          {/* 16:9 Stage */}
+          {/* Responsive 16:9 Stage (non-clipping height for locked & placeholder views on mobile/tablet) */}
           <div className="bg-brand-950">
             <div className="mx-auto max-w-5xl">
               {!lesson.isUnlocked ? (
-                <div className="flex aspect-video w-full flex-col items-center justify-center px-6 text-center text-white">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
-                    <Lock className="h-6 w-6 text-emerald-300" aria-hidden="true" />
+                <div className="flex min-h-[270px] w-full flex-col items-center justify-center px-5 py-10 text-center text-white sm:min-h-[340px] sm:px-8 lg:aspect-video lg:py-8">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 sm:h-12 sm:w-12">
+                    <Lock className="h-5 w-5 text-emerald-300 sm:h-6 sm:w-6" aria-hidden="true" />
                   </div>
-                  <h2 className="mt-4 text-xl font-bold">Materi Ini Masih Terkunci</h2>
-                  <p className="mt-2 max-w-md text-sm text-slate-300">
+                  <h2 className="mt-3.5 text-lg font-bold sm:mt-4 sm:text-xl">
+                    Materi Ini Masih Terkunci
+                  </h2>
+                  <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-300 sm:text-sm">
                     {course.price <= 0
                       ? "Daftar gratis untuk membuka seluruh video, lampiran source code, dan klaim sertifikat."
                       : `Akses penuh seluruh ${course.lessonCount} video tersedia setelah pendaftaran (${formatRupiah(
@@ -433,7 +447,7 @@ export function BelajarPlayerPage() {
                   watermarkEmail={student?.email}
                 />
               ) : (
-                <div className="relative aspect-video w-full overflow-hidden">
+                <div className="relative flex min-h-[260px] w-full items-center justify-center overflow-hidden sm:min-h-[340px] lg:aspect-video">
                   <img
                     src={
                       isSafeDisplayUrl(course.thumbnail)
@@ -442,16 +456,16 @@ export function BelajarPlayerPage() {
                     }
                     alt={lesson.title}
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover opacity-35"
+                    className="absolute inset-0 h-full w-full object-cover opacity-35"
                   />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-t from-brand-950/95 via-brand-950/60 to-brand-950/40 px-6 text-center text-white">
+                  <div className="relative z-10 flex w-full flex-col items-center justify-center bg-gradient-to-t from-brand-950/95 via-brand-950/65 to-brand-950/45 px-5 py-8 text-center text-white sm:px-8">
                     <p className="text-xs font-medium text-emerald-300">
                       {activeEntry.chapterTitle} · {lesson.durationLabel}
                     </p>
-                    <h2 className="mt-2 max-w-2xl text-xl font-bold sm:text-2xl">
+                    <h2 className="mt-2 max-w-2xl text-lg font-bold sm:text-2xl">
                       {lesson.title}
                     </h2>
-                    <p className="mt-3 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-slate-300 sm:mt-3 sm:text-sm">
                       Tautan video YouTube / Vimeo / MP4 untuk materi ini belum
                       ditambahkan. Pelajari ringkasan materi di bawah atau tambahkan
                       URL video melalui Admin → LMS Kelas Video.
@@ -463,23 +477,24 @@ export function BelajarPlayerPage() {
           </div>
 
           {/* Below Video Controls & Content */}
-          <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-              <div>
+          <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-6">
+            <div className="flex flex-col gap-3.5 border-b border-slate-200 pb-5 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0">
                 <p className="text-xs text-slate-500">
-                  {activeEntry.chapterTitle} · {lesson.durationLabel}
+                  Materi {activeIndex + 1}/{flatLessons.length} · {activeEntry.chapterTitle} ·{" "}
+                  {lesson.durationLabel}
                 </p>
-                <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                <h1 className="mt-1 text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
                   {lesson.title}
                 </h1>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
                 <button
                   type="button"
                   disabled={!prevEntry}
                   onClick={() => prevEntry && selectLesson(prevEntry.lesson.id)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   <span>Sebelumnya</span>
@@ -488,7 +503,7 @@ export function BelajarPlayerPage() {
                   type="button"
                   disabled={togglingComplete || !lesson.isUnlocked}
                   onClick={() => void handleToggleComplete()}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  className={`order-first col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50 sm:order-none sm:col-span-1 sm:py-2 ${
                     lesson.isCompleted
                       ? "border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
                       : "bg-brand-700 text-white hover:bg-brand-800"
@@ -503,7 +518,7 @@ export function BelajarPlayerPage() {
                   type="button"
                   disabled={!nextEntry}
                   onClick={() => nextEntry && selectLesson(nextEntry.lesson.id)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                 >
                   <span>Berikutnya</span>
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -511,11 +526,29 @@ export function BelajarPlayerPage() {
               </div>
             </div>
 
-            {/* Workspace Tabs */}
+            {/* Quick Mobile & Tablet Curriculum Trigger Bar */}
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 lg:hidden">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">Daftar Materi &amp; Bab</p>
+                <p className="truncate text-[11px] text-slate-500 tabular-nums">
+                  {course.completedLessons} / {course.lessonCount} selesai ({course.progressPercent}%)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Pilih Materi</span>
+              </button>
+            </div>
+
+            {/* Workspace Tabs (Single-row horizontal scroll on mobile/tablet) */}
             <div
               role="tablist"
               aria-label="Panel materi"
-              className="mt-5 flex flex-wrap gap-1 border-b border-slate-200"
+              className="-mx-4 mt-4 flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:mt-5 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {[
                 { id: "summary" as PlayerTab, label: "Ringkasan", icon: Play },
@@ -529,7 +562,7 @@ export function BelajarPlayerPage() {
                   role="tab"
                   aria-selected={activeTab === id}
                   onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-4 ${
                     activeTab === id
                       ? "border-brand-700 text-brand-800"
                       : "border-transparent text-slate-500 hover:text-slate-900"
@@ -708,16 +741,32 @@ export function BelajarPlayerPage() {
           </div>
         </main>
 
-        {/* Right Sticky Curriculum Sidebar (BuildWithAngga-style) */}
+        {/* Right Sticky Curriculum Sidebar on Desktop / Slide-Over Drawer on Mobile & Tablet */}
         {sidebarOpen && (
-          <aside className="flex w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:w-80 lg:border-t-0 lg:border-l xl:w-96">
-            <div className="border-b border-slate-200 px-5 py-4">
-              <p className="text-sm font-bold text-slate-900">Kurikulum Materi</p>
-              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                {course.completedLessons} / {course.lessonCount} materi selesai (
-                {course.progressPercent}%)
-              </p>
-            </div>
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setSidebarOpen(false)}
+              className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] lg:hidden"
+            />
+            <aside className="fixed inset-y-0 right-0 z-50 flex w-[88vw] max-w-sm shrink-0 flex-col border-l border-slate-200 bg-white shadow-2xl lg:sticky lg:top-[57px] lg:z-auto lg:h-[calc(100vh-57px)] lg:w-80 lg:shadow-none xl:w-96">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900">Kurikulum Materi</p>
+                  <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                    {course.completedLessons} / {course.lessonCount} materi selesai (
+                    {course.progressPercent}%)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(false)}
+                  aria-label="Tutup daftar materi"
+                  className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 lg:hidden"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
 
             <div className="flex-1 divide-y divide-slate-200 overflow-y-auto">
               {course.chapters.map((ch) => {
@@ -823,6 +872,7 @@ export function BelajarPlayerPage() {
               )}
             </div>
           </aside>
+          </>
         )}
       </div>
 

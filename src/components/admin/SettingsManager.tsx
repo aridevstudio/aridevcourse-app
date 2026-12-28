@@ -15,7 +15,7 @@ const DEFAULT_FORM: SiteSettingsRecord = {
   brandName: "ARIDEV STUDIO CREATIVE",
   legalName: "PT ARIDEV STUDIO CREATIVE",
   foundedYear: 2021,
-  websiteUrl: "https://www.aridevstudio.com",
+  websiteUrl: "https://course.aridevstudio.com",
   tagline: "",
   regionFocus: "",
   whatsappNumber: "",

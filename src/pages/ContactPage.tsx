@@ -267,7 +267,7 @@ export function ContactPage() {
                         rel="noopener noreferrer"
                         className="text-sm font-medium text-brand-700 hover:underline"
                       >
-                        www.aridevstudio.com
+                        {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                       </a>
                     </dd>
                   </div>

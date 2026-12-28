@@ -160,10 +160,10 @@ export function BelajarDetailPage() {
                 </span>
               </div>
 
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
                 {course.title}
               </h1>
-              <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
                 {course.subtitle}
               </p>
 
@@ -227,7 +227,7 @@ export function BelajarDetailPage() {
       <div className="mx-auto mt-8 grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
         <div className="space-y-8 lg:col-span-8">
           {/* Description & Outcomes */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
             <h2 className="text-lg font-bold text-slate-900">Tentang Kelas Ini</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
               {course.description}
@@ -266,7 +266,7 @@ export function BelajarDetailPage() {
           </section>
 
           {/* Curriculum Accordion */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-lg font-bold text-slate-900">Kurikulum Kelas</h2>
               <p className="text-xs text-slate-500 tabular-nums">
@@ -285,7 +285,7 @@ export function BelajarDetailPage() {
                       onClick={() => toggleChapter(chapter.id)}
                       className="flex w-full items-center justify-between gap-3 py-4 text-left"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-sm font-bold text-slate-900">
                           {chapter.title}
                         </span>

@@ -166,7 +166,7 @@ export function Footer() {
                   rel="noopener noreferrer"
                   className="transition-colors hover:text-white"
                 >
-                  aridevstudio.com
+                  {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                 </a>
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-0.5">

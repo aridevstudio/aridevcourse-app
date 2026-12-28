@@ -61,7 +61,7 @@ export function AboutPage() {
                   rel="noopener noreferrer"
                   className="font-medium text-brand-700 hover:underline"
                 >
-                  www.aridevstudio.com
+                  {SITE_CONFIG.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                 </a>
                 .
               </p>

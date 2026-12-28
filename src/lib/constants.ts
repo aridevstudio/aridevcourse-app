@@ -23,7 +23,7 @@ export const SITE_CONFIG: SiteConfiguration = {
   brandName: "ARIDEV STUDIO CREATIVE",
   legalName: "PT ARIDEV STUDIO CREATIVE",
   foundedYear: 2021,
-  websiteUrl: "https://www.aridevstudio.com",
+  websiteUrl: "https://course.aridevstudio.com",
   tagline: "Belajar Hari Ini, Bangun Masa Depan Digital.",
   regionFocus: "Sukabumi, Jawa Barat & Online Seluruh Indonesia",
   whatsappNumber: "6282321632097",

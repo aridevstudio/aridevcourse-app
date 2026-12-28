@@ -433,9 +433,15 @@ export async function fetchPublicBootstrap(): Promise<BootstrapResponse> {
       .map((d) => serializeDocWithDates<FaqRecord>(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
-    const settingsData = settingsSnap.exists()
+    const rawSettings = settingsSnap.exists()
       ? ((settingsSnap.data()?.data as Partial<SiteSettingsRecord>) ?? {})
       : {};
+    const settingsData: Partial<SiteSettingsRecord> = {
+      ...rawSettings,
+      ...(rawSettings.websiteUrl !== undefined
+        ? { websiteUrl: normalizeSiteWebsiteUrl(rawSettings.websiteUrl) }
+        : {}),
+    };
 
     return {
       courses: courses.length > 0 ? courses : COURSES.filter((c) => c.isPublished),
@@ -727,6 +733,20 @@ export async function adminDelete(
   }
 }
 
+export function normalizeSiteWebsiteUrl(rawUrl?: string | null): string {
+  const cleaned = String(rawUrl ?? "").trim().replace(/\/+$/, "");
+  if (
+    !cleaned ||
+    cleaned === "https://www.aridevstudio.com" ||
+    cleaned === "http://www.aridevstudio.com" ||
+    cleaned === "https://aridevstudio.com" ||
+    cleaned === "http://aridevstudio.com"
+  ) {
+    return SITE_CONFIG.websiteUrl;
+  }
+  return cleaned;
+}
+
 export async function fetchAdminSettings(
   _token: string
 ): Promise<{ settings: SiteSettingsRecord }> {
@@ -751,7 +771,13 @@ export async function fetchAdminSettings(
     };
     if (!snap.exists()) return { settings: base };
     const stored = (snap.data()?.data ?? {}) as Partial<SiteSettingsRecord>;
-    return { settings: { ...base, ...stored } };
+    return {
+      settings: {
+        ...base,
+        ...stored,
+        websiteUrl: normalizeSiteWebsiteUrl(stored.websiteUrl),
+      },
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, "site_settings/company_profile");
   }
