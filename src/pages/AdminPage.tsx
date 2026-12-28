@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Award,
+  BarChart3,
   BookOpen,
   CalendarDays,
   Database,
+  DatabaseBackup,
   Download,
   ExternalLink,
   HelpCircle,
@@ -12,6 +15,7 @@ import {
   LogOut,
   Menu,
   PlayCircle,
+  RefreshCw,
   Settings,
   UserCog,
   Users,
@@ -19,54 +23,60 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AdminAuthGate } from "../components/admin/AdminAuthGate";
+import { BackupManager } from "../components/admin/BackupManager";
 import { BelajarManager } from "../components/admin/BelajarManager";
+import { CertificatesManager } from "../components/admin/CertificatesManager";
 import { CoursesManager } from "../components/admin/CoursesManager";
 import { DocumentationManager } from "../components/admin/DocumentationManager";
 import { EventsManager } from "../components/admin/EventsManager";
 import { FaqsManager } from "../components/admin/FaqsManager";
 import { InquiriesManager } from "../components/admin/InquiriesManager";
 import { MentorsManager } from "../components/admin/MentorsManager";
+import { ReportsManager } from "../components/admin/ReportsManager";
 import { SettingsManager } from "../components/admin/SettingsManager";
 import { UsersManager } from "../components/admin/UsersManager";
 import { useSiteData } from "../context/SiteDataContext";
 import {
   downloadAdminBackup,
   fetchAdminOverview,
+  formatReadableError,
   logoutAdmin,
+  seedAllInitialDataToFirestore,
   type AdminOverviewResponse,
 } from "../lib/api";
+import { signOutFirebaseClient } from "../lib/firebaseAuth";
 import { usePageSeo } from "../lib/seo";
 
 type AdminTab =
   | "overview"
+  | "reports"
   | "courses"
   | "belajar"
+  | "certificates"
   | "users"
   | "documentation"
   | "events"
   | "mentors"
   | "faqs"
   | "inquiries"
+  | "backup"
   | "settings";
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Ringkasan", icon: LayoutDashboard },
+  { id: "reports", label: "Laporan & Keuangan", icon: BarChart3 },
   { id: "courses", label: "Program & Kursus", icon: BookOpen },
   { id: "belajar", label: "LMS Kelas Video", icon: PlayCircle },
+  { id: "certificates", label: "Sertifikat Otomatis", icon: Award },
   { id: "users", label: "Manajemen User", icon: UserCog },
   { id: "documentation", label: "Dokumentasi", icon: Images },
   { id: "events", label: "Event & Seminar", icon: CalendarDays },
   { id: "mentors", label: "Mentor", icon: Users },
   { id: "faqs", label: "FAQ Beranda", icon: HelpCircle },
   { id: "inquiries", label: "Kotak Masuk", icon: Inbox },
+  { id: "backup", label: "Backup & Restore", icon: DatabaseBackup },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 export function AdminPage() {
   usePageSeo({
@@ -83,8 +93,12 @@ export function AdminPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
+  const [seedMessage, setSeedMessage] = useState<string | null>(null);
+  const autoSeededRef = useRef(false);
 
   const { refreshSiteData } = useSiteData();
 
@@ -93,33 +107,100 @@ export function AdminPage() {
     try {
       const res = await fetchAdminOverview(token);
       setOverview(res);
-    } catch {
-      // Keep UI usable
+      setOverviewError(null);
+    } catch (err) {
+      setOverviewError(
+        formatReadableError(err, "Gagal memuat ringkasan dashboard dari Firebase Firestore.")
+      );
     }
   }, [token]);
 
   useEffect(() => {
-    if (token) {
+    if (token && activeTab === "overview") {
       void loadOverview();
     }
-  }, [token, loadOverview]);
+  }, [token, activeTab, loadOverview]);
 
   const handleDataChange = useCallback(() => {
     void loadOverview();
     void refreshSiteData();
   }, [loadOverview, refreshSiteData]);
 
+  const formatSeedSummary = useCallback(
+    (counts: Awaited<ReturnType<typeof seedAllInitialDataToFirestore>>["counts"]) =>
+      `Sinkronisasi selesai: ${counts.courses} program, ${counts.documentation} dokumentasi, ${counts.events} event, ${counts.mentors} mentor, ${counts.faqs} FAQ, pengaturan pembayaran, serta ${counts.belajarCourses} kelas LMS (${counts.belajarChapters} bab, ${counts.belajarLessons} materi) sudah tersedia di Firebase Firestore.`,
+    []
+  );
+
+  // Auto-migrate initial SQLite seed data once when Firestore is empty for verified admin
+  useEffect(() => {
+    if (!token || !overview || overviewError || autoSeededRef.current) return;
+    const isEmpty =
+      overview.stats.courses === 0 &&
+      overview.stats.documentation === 0 &&
+      overview.stats.events === 0 &&
+      overview.stats.mentors === 0 &&
+      overview.stats.faqs === 0;
+    if (!isEmpty) {
+      autoSeededRef.current = true;
+      return;
+    }
+
+    autoSeededRef.current = true;
+    setSeeding(true);
+    setBackupError(null);
+    setSeedMessage("Database Firestore masih kosong. Memindahkan data awal otomatis...");
+
+    void seedAllInitialDataToFirestore()
+      .then((res) => {
+        setSeedMessage(formatSeedSummary(res.counts));
+        handleDataChange();
+      })
+      .catch((err) => {
+        setSeedMessage(null);
+        setBackupError(
+          formatReadableError(err, "Gagal memindahkan data awal ke Firebase Firestore.")
+        );
+      })
+      .finally(() => {
+        setSeeding(false);
+      });
+  }, [token, overview, overviewError, formatSeedSummary, handleDataChange]);
+
   async function handleLogout() {
     if (token) {
       try {
         await logoutAdmin(token);
       } catch {
-        // Ignore network errors on logout
+        // Ignore errors on logout
       }
     }
+    await signOutFirebaseClient();
+    autoSeededRef.current = false;
     setToken(null);
     setOverview(null);
+    setOverviewError(null);
+    setBackupError(null);
+    setSeedMessage(null);
     setActiveTab("overview");
+  }
+
+  async function handleSeedFirestore() {
+    if (!token) return;
+    setSeeding(true);
+    setBackupError(null);
+    setSeedMessage(null);
+    try {
+      const res = await seedAllInitialDataToFirestore();
+      setSeedMessage(formatSeedSummary(res.counts));
+      handleDataChange();
+    } catch (err) {
+      setBackupError(
+        formatReadableError(err, "Gagal menyinkronkan data awal ke Firestore.")
+      );
+    } finally {
+      setSeeding(false);
+    }
   }
 
   async function handleBackup() {
@@ -130,7 +211,7 @@ export function AdminPage() {
       await downloadAdminBackup(token);
     } catch (err) {
       setBackupError(
-        err instanceof Error ? err.message : "Gagal mengunduh cadangan JSON."
+        formatReadableError(err, "Gagal mengunduh cadangan JSON.")
       );
     } finally {
       setBackupLoading(false);
@@ -157,7 +238,7 @@ export function AdminPage() {
               ARIDEV ADMIN
             </span>
             <span className="block font-mono text-[10px] text-brand-400">
-              SQLite Dashboard
+              Firebase Firestore
             </span>
           </Link>
           <button
@@ -208,6 +289,19 @@ export function AdminPage() {
       </div>
 
       <div className="space-y-2 border-t border-slate-800 p-3">
+        <button
+          type="button"
+          onClick={() => void handleSeedFirestore()}
+          disabled={seeding}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-medium text-emerald-300 hover:bg-white/5 hover:text-emerald-200 disabled:opacity-60"
+        >
+          <RefreshCw
+            className={`h-4 w-4 shrink-0 ${seeding ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          <span>{seeding ? "Menyinkronkan..." : "Sinkronkan Data Awal"}</span>
+        </button>
+
         <button
           type="button"
           onClick={handleBackup}
@@ -287,18 +381,36 @@ export function AdminPage() {
           <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex">
             <Database className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
             <span className="font-mono">
-              {overview
-                ? `${overview.database.filename} · ${formatBytes(overview.database.sizeBytes)}`
-                : "SQLite"}
+              {overview?.database.engine ?? "Firebase Firestore"}
             </span>
           </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-6xl space-y-6">
+            {overviewError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-900"
+              >
+                <span>{overviewError}</span>
+                <button
+                  type="button"
+                  onClick={() => void loadOverview()}
+                  className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Coba Muat Ulang
+                </button>
+              </div>
+            )}
             {backupError && (
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800">
                 {backupError}
+              </div>
+            )}
+            {seedMessage && (
+              <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
+                {seedMessage}
               </div>
             )}
 
@@ -395,6 +507,13 @@ export function AdminPage() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setActiveTab("reports")}
+                      className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                    >
+                      Laporan &amp; Keuangan (Excel)
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setActiveTab("documentation")}
                       className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                     >
@@ -472,10 +591,12 @@ export function AdminPage() {
               </div>
             )}
 
+            {activeTab === "reports" && <ReportsManager />}
             {activeTab === "courses" && (
               <CoursesManager token={token} onDataChange={handleDataChange} />
             )}
             {activeTab === "belajar" && <BelajarManager token={token} />}
+            {activeTab === "certificates" && <CertificatesManager />}
             {activeTab === "users" && (
               <UsersManager token={token} onDataChange={loadOverview} />
             )}
@@ -493,6 +614,9 @@ export function AdminPage() {
             )}
             {activeTab === "inquiries" && (
               <InquiriesManager token={token} onDataChange={handleDataChange} />
+            )}
+            {activeTab === "backup" && (
+              <BackupManager onDataChange={handleDataChange} />
             )}
             {activeTab === "settings" && (
               <SettingsManager token={token} onDataChange={handleDataChange} />

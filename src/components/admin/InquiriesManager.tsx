@@ -97,7 +97,7 @@ export function InquiriesManager({ token, onDataChange }: InquiriesManagerProps)
             Kotak Masuk Konsultasi
           </h2>
           <p className="text-sm text-slate-600">
-            Pesan yang masuk dari formulir halaman Kontak otomatis tersimpan di SQLite.
+            Pesan yang masuk dari formulir halaman Kontak otomatis tersimpan di Firebase Firestore.
           </p>
         </div>
 

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
+import { CertificatePreviewModal } from "../components/belajar/CertificatePreviewModal";
+import { ProtectedVideoPlayer } from "../components/belajar/ProtectedVideoPlayer";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import {
@@ -57,6 +59,32 @@ export function BelajarPlayerPage() {
 
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+
+  // Block save/source/devtools shortcuts while viewing protected private video lessons
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+      if (isTyping) return;
+
+      const key = e.key.toLowerCase();
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (
+        e.key === "F12" ||
+        (ctrl && (key === "s" || key === "u")) ||
+        (ctrl && e.shiftKey && (key === "i" || key === "j" || key === "c"))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
   const [noteStatus, setNoteStatus] = useState<string | null>(null);
 
   const [discussions, setDiscussions] = useState<BelajarDiscussionItem[]>([]);
@@ -318,12 +346,12 @@ export function BelajarPlayerPage() {
 
         <div className="flex shrink-0 items-center gap-4">
           <div className="hidden items-center gap-2.5 sm:flex">
-            <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
-              <div
-                className="h-full rounded-full bg-brand-700 transition-all"
-                style={{ width: `${course.progressPercent}%` }}
-              />
-            </div>
+            <progress
+              value={course.progressPercent}
+              max={100}
+              aria-label="Progres belajar kelas"
+              className="h-2 w-28 overflow-hidden rounded-full [&::-moz-progress-bar]:bg-brand-700 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-brand-700 [&::-webkit-progress-value]:transition-all"
+            />
             <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums">
               {course.progressPercent}%
             </span>
@@ -396,21 +424,13 @@ export function BelajarPlayerPage() {
                     )}
                   </div>
                 </div>
-              ) : embed?.kind === "iframe" ? (
-                <iframe
-                  key={lesson.id}
-                  src={embed.src}
+              ) : embed ? (
+                <ProtectedVideoPlayer
+                  lessonId={lesson.id}
                   title={lesson.title}
-                  className="aspect-video w-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              ) : embed?.kind === "video" ? (
-                <video
-                  key={lesson.id}
-                  src={embed.src}
-                  controls
-                  className="aspect-video w-full bg-black"
+                  embed={embed}
+                  watermarkName={student?.fullName}
+                  watermarkEmail={student?.email}
                 />
               ) : (
                 <div className="relative aspect-video w-full overflow-hidden">
@@ -824,41 +844,15 @@ export function BelajarPlayerPage() {
 
       {/* Certificate Modal */}
       {showCertModal && certificateCode && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
-          onClick={() => setShowCertModal(false)}
-        >
-          <div
-            className="w-full max-w-xl rounded-2xl border border-brand-200 bg-white p-8 text-center shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Award className="mx-auto h-10 w-10 text-brand-700" aria-hidden="true" />
-            <p className="mt-3 text-xs font-semibold tracking-wider text-brand-700 uppercase">
-              PT ARIDEV STUDIO CREATIVE
-            </p>
-            <h2 className="mt-2 text-2xl font-extrabold text-slate-900">
-              Sertifikat Penyelesaian Kelas
-            </h2>
-            <p className="mt-4 text-sm text-slate-600">Diberikan kepada</p>
-            <p className="mt-1 text-xl font-bold text-slate-900">
-              {student?.fullName}
-            </p>
-            <p className="mt-3 text-sm text-slate-600">
-              Telah menyelesaikan seluruh materi video pada kelas:
-            </p>
-            <p className="mt-1 text-base font-bold text-brand-900">{course.title}</p>
-            <p className="mt-5 rounded-xl bg-slate-100 px-4 py-2.5 font-mono text-sm font-bold tracking-wider text-slate-900">
-              {certificateCode}
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowCertModal(false)}
-              className="mt-6 rounded-xl bg-brand-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-800"
-            >
-              Tutup
-            </button>
-          </div>
-        </div>
+        <CertificatePreviewModal
+          data={{
+            studentName: student?.fullName || "Peserta",
+            courseTitle: course.title,
+            certificateCode,
+            completedAt: undefined,
+          }}
+          onClose={() => setShowCertModal(false)}
+        />
       )}
     </div>
   );

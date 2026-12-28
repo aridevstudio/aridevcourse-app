@@ -1,92 +1,59 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
-  fetchAdminAuthStatus,
-  loginAdmin,
-  setupAdminAccount,
-} from "../../lib/api";
+  signInAdminWithGoogle,
+  subscribeFirebaseAuth,
+} from "../../lib/firebaseAuth";
+import { ADMIN_EMAIL, isCurrentUserAdmin } from "../../lib/firebaseDb";
 
 interface AdminAuthGateProps {
   onAuthenticated: (token: string, adminLabel: string) => void;
 }
 
 export function AdminAuthGate({ onAuthenticated }: AdminAuthGateProps) {
-  const [loadingStatus, setLoadingStatus] = useState(true);
-  const [needsSetup, setNeedsSetup] = useState(false);
-  const [envPasswordEnabled, setEnvPasswordEnabled] = useState(false);
-
-  const [username, setUsername] = useState("admin");
-  const [email, setEmail] = useState("aridevstudio@gmail.com");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
+  const [checking, setChecking] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    fetchAdminAuthStatus()
-      .then((res) => {
-        if (!active) return;
-        setNeedsSetup(res.needsSetup);
-        setEnvPasswordEnabled(res.envPasswordEnabled);
-      })
-      .catch(() => {
-        if (!active) return;
-        setError("Tidak dapat terhubung ke server backend SQLite.");
-      })
-      .finally(() => {
-        if (active) setLoadingStatus(false);
-      });
+    const unsubscribe = subscribeFirebaseAuth(async (user) => {
+      if (!active) return;
+      if (!user) {
+        setChecking(false);
+        return;
+      }
+      const allowed = await isCurrentUserAdmin();
+      if (!active) return;
+      if (allowed) {
+        onAuthenticated(user.uid, user.displayName || user.email || "Admin");
+      } else {
+        setChecking(false);
+      }
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, []);
+  }, [onAuthenticated]);
 
-  async function handleSetupSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleGoogleLogin() {
     setError(null);
-    if (password.length < 8) {
-      setError("Kata sandi admin minimal 8 karakter.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Konfirmasi kata sandi tidak cocok.");
-      return;
-    }
     setSubmitting(true);
     try {
-      const res = await setupAdminAccount({
-        username: username.trim() || "admin",
-        email: email.trim(),
-        password,
-      });
-      onAuthenticated(res.token, res.admin.label);
+      const admin = await signInAdminWithGoogle();
+      onAuthenticated(admin.uid, admin.label);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal membuat akun admin.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleLoginSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!password) {
-      setError("Masukkan kata sandi admin.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await loginAdmin({
-        identifier: identifier.trim(),
-        password,
-      });
-      onAuthenticated(res.token, res.admin.label);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Login admin gagal.");
+      const msg =
+        err instanceof Error ? err.message : "Login admin dengan Google gagal.";
+      if (msg.includes("popup-closed") || msg.includes("cancelled-popup")) {
+        setError("Jendela login Google ditutup sebelum selesai. Silakan coba lagi.");
+      } else if (msg.includes("popup-blocked")) {
+        setError("Popup login Google diblokir browser. Izinkan popup untuk melanjutkan.");
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -104,26 +71,18 @@ export function AdminAuthGate({ onAuthenticated }: AdminAuthGateProps) {
             <span>Kembali ke Situs</span>
           </Link>
           <span className="font-mono text-[11px] text-brand-400">
-            SQLite Admin Panel
+            Firebase Firestore Admin
           </span>
         </div>
 
         <div className="rounded-2xl border border-slate-800 bg-white p-7 text-slate-900 shadow-2xl sm:p-8">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 text-white">
-              {needsSetup ? (
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Lock className="h-5 w-5" aria-hidden="true" />
-              )}
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                {loadingStatus
-                  ? "Memuat Status Admin..."
-                  : needsSetup
-                  ? "Aktivasi Akun Admin Pertama"
-                  : "Masuk Dashboard Admin"}
+                Masuk Dashboard Admin
               </h1>
               <p className="text-xs text-slate-500">
                 PT ARIDEV STUDIO CREATIVE
@@ -131,141 +90,69 @@ export function AdminAuthGate({ onAuthenticated }: AdminAuthGateProps) {
             </div>
           </div>
 
-          {loadingStatus ? (
+          {checking ? (
             <div className="flex items-center justify-center py-10 text-slate-500">
               <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
             </div>
-          ) : needsSetup ? (
-            <form onSubmit={handleSetupSubmit} className="mt-6 space-y-4">
-              <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
-                Database SQLite aktif dan belum memiliki akun admin. Buat akun
-                admin pertama Anda sekarang. Setelah dibuat, halaman aktivasi
-                ini akan terkunci otomatis.
+          ) : (
+            <div className="mt-6 space-y-4">
+              <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs leading-relaxed text-emerald-900">
+                Database kini menggunakan <strong>Firebase Firestore</strong>.
+                Masuk menggunakan akun Google admin yang diotorisasi (
+                <span className="font-mono font-semibold">{ADMIN_EMAIL}</span>)
+                untuk mengelola program, dokumentasi, LMS, pembayaran, dan user.
               </p>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Username Admin
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-700 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Email Admin
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-700 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Kata Sandi Baru (min. 8 karakter)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-700 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Konfirmasi Kata Sandi
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-700 focus:outline-none"
-                />
-              </div>
-
               {error && (
-                <p role="alert" className="text-xs font-medium text-red-700">
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700"
+                >
                   {error}
                 </p>
               )}
 
               <button
-                type="submit"
+                type="button"
                 disabled={submitting}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:opacity-60"
+                onClick={() => void handleGoogleLogin()}
+                className="flex min-h-11 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60"
               >
-                {submitting ? "Menyimpan..." : "Buat Akun & Masuk Dashboard"}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 48 48"
+                  className="h-5 w-5 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                  />
+                </svg>
+                <span>
+                  {submitting
+                    ? "Memverifikasi Akun Admin..."
+                    : "Masuk Admin dengan Google"}
+                </span>
               </button>
-            </form>
-          ) : (
-            <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
-              {envPasswordEnabled && (
-                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
-                  Mode sandi lingkungan aktif. Masukkan{" "}
-                  <strong>ADMIN_PASSWORD</strong> untuk masuk ke dashboard.
-                </p>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Username atau Email {envPasswordEnabled ? "(Opsional)" : ""}
-                </label>
-                <input
-                  type="text"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="admin atau aridevstudio@gmail.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-700 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Kata Sandi Admin
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-700 focus:outline-none"
-                />
-              </div>
-
-              {error && (
-                <p role="alert" className="text-xs font-medium text-red-700">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:opacity-60"
-              >
-                {submitting ? "Memverifikasi..." : "Masuk ke Dashboard"}
-              </button>
-            </form>
+            </div>
           )}
         </div>
 
         <p className="text-center text-xs text-slate-400">
-          Sesi login hanya disimpan di memori halaman demi keamanan.
+          Hak akses admin divalidasi langsung oleh Firestore Security Rules.
         </p>
       </div>
     </div>

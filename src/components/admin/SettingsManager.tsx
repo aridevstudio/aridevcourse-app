@@ -91,7 +91,7 @@ export function SettingsManager({ token, onDataChange }: SettingsManagerProps) {
       {saved && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
           <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-          <span>Pengaturan perusahaan berhasil disimpan ke SQLite.</span>
+          <span>Pengaturan perusahaan berhasil disimpan ke Firebase Firestore.</span>
         </div>
       )}
       {error && (

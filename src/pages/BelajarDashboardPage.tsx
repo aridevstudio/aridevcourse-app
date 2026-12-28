@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
+import { CertificatePreviewModal } from "../components/belajar/CertificatePreviewModal";
 import { ProofPreviewModal } from "../components/belajar/ProofPreviewModal";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import {
@@ -1088,41 +1089,15 @@ export function BelajarDashboardPage() {
 
       {/* CERTIFICATE MODAL */}
       {selectedCert && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
-          onClick={() => setSelectedCert(null)}
-        >
-          <div
-            className="w-full max-w-xl rounded-2xl border border-brand-200 bg-white p-8 text-center shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Award className="mx-auto h-10 w-10 text-brand-700" aria-hidden="true" />
-            <p className="mt-3 text-xs font-semibold tracking-wider text-brand-700 uppercase">
-              PT ARIDEV STUDIO CREATIVE
-            </p>
-            <h2 className="mt-2 text-2xl font-extrabold text-slate-900">
-              Sertifikat Penyelesaian Kelas
-            </h2>
-            <p className="mt-4 text-sm text-slate-600">Diberikan kepada</p>
-            <p className="mt-1 text-xl font-bold text-slate-900">{student.fullName}</p>
-            <p className="mt-3 text-sm text-slate-600">
-              Atas penyelesaian seluruh materi video pada kelas:
-            </p>
-            <p className="mt-1 text-base font-bold text-brand-900">
-              {selectedCert.courseTitle}
-            </p>
-            <p className="mt-5 rounded-xl bg-slate-100 px-4 py-2.5 font-mono text-sm font-bold tracking-wider text-slate-900">
-              {selectedCert.certificateCode}
-            </p>
-            <button
-              type="button"
-              onClick={() => setSelectedCert(null)}
-              className="mt-6 rounded-xl bg-brand-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-800"
-            >
-              Tutup
-            </button>
-          </div>
-        </div>
+        <CertificatePreviewModal
+          data={{
+            studentName: student.fullName,
+            courseTitle: selectedCert.courseTitle,
+            certificateCode: selectedCert.certificateCode,
+            completedAt: selectedCert.completedAt ?? undefined,
+          }}
+          onClose={() => setSelectedCert(null)}
+        />
       )}
     </div>
   );

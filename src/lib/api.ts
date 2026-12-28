@@ -1,7 +1,41 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getCountFromServer,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
+import { COURSES } from "../data/courses";
+import { EVENTS } from "../data/events";
+import { GALLERY_ITEMS, type GalleryItem } from "../data/gallery";
+import { INSTRUCTORS } from "../data/instructors";
+import {
+  DEFAULT_BELAJAR_PAYMENT_INFO,
+  SEED_BELAJAR_COURSES,
+} from "../data/belajarSeed";
+import type { Instructor } from "../types/article";
 import type { Course } from "../types/course";
 import type { EventItem } from "../types/event";
-import type { Instructor } from "../types/article";
-import type { GalleryItem } from "../data/gallery";
+import { SITE_CONFIG } from "./constants";
+import {
+  OperationType,
+  auth,
+  compressImageDataUrl,
+  db,
+  generateSafeId,
+  handleFirestoreError,
+  slugify,
+  toIsoString,
+} from "./firebaseDb";
 
 export interface FaqRecord {
   id: string;
@@ -93,45 +127,333 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(
-  url: string,
-  options: RequestInit = {},
-  token?: string | null
-): Promise<T> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string> | undefined),
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+const DEFAULT_FAQS_SEED: Omit<FaqRecord, "createdAt" | "updatedAt">[] = [
+  {
+    id: "faq-pemula",
+    question:
+      "Apakah kursus di ARIDEV STUDIO CREATIVE cocok untuk pemula tanpa latar belakang IT?",
+    answer:
+      "Ya. Sebagian besar program seperti Full-Stack Web Development, Python Programming, UI/UX Design, dan Digital Marketing disusun bertahap dari konsep dasar hingga praktik proyek nyata, sehingga ramah bagi pelajar, mahasiswa non-IT, maupun profesional yang ingin beralih karier.",
+    sortOrder: 1,
+    isPublished: true,
+  },
+  {
+    id: "faq-format-belajar",
+    question:
+      "Apa saja format belajar yang tersedia (online, offline, atau hybrid)?",
+    answer:
+      "Kami menyediakan kelas Online interaktif yang dapat diikuti dari seluruh Indonesia, kelas Offline tatap muka di wilayah Sukabumi dan sekitarnya, serta format Hybrid untuk program atau kegiatan tertentu sesuai kesepakatan jadwal.",
+    sortOrder: 2,
+    isPublished: true,
+  },
+  {
+    id: "faq-lokasi",
+    question:
+      "Di mana lokasi layanan tatap muka dan apakah melayani peserta di luar Sukabumi?",
+    answer:
+      "PT ARIDEV STUDIO CREATIVE berbasis di Sukabumi, Jawa Barat untuk kegiatan tatap muka, workshop, dan pelatihan instansi lokal. Peserta maupun mitra dari luar kota tetap dapat mengikuti seluruh kelas reguler, private class, dan webinar secara daring.",
+    sortOrder: 3,
+    isPublished: true,
+  },
+  {
+    id: "faq-private-class",
+    question: "Apakah tersedia Private Class 1-on-1 dengan jadwal fleksibel?",
+    answer:
+      "Tersedia. Melalui program Private Class, Anda dapat belajar secara 1-on-1 atau kelompok kecil dengan materi dan kecepatan belajar yang disesuaikan target pribadi, proyek kampus, atau kebutuhan pekerjaan bersama mentor praktisi.",
+    sortOrder: 4,
+    isPublished: true,
+  },
+  {
+    id: "faq-instansi",
+    question:
+      "Bagaimana cara kerja sama pelatihan untuk perusahaan, sekolah, kampus, atau instansi?",
+    answer:
+      "Tim perusahaan, UMKM, sekolah/SMK, universitas, LPK, maupun komunitas dapat mengajukan pelatihan in-house (Corporate Training), workshop, atau seminar kolaborasi. Silabus, durasi, dan studi kasus akan disesuaikan dengan kebutuhan peserta Anda.",
+    sortOrder: 5,
+    isPublished: true,
+  },
+  {
+    id: "faq-pendaftaran-biaya",
+    question:
+      "Bagaimana cara mendaftar atau mengetahui biaya terbaru setiap program?",
+    answer:
+      "Silakan konsultasikan program pilihan Anda melalui halaman Kontak atau langsung menghubungi WhatsApp resmi kami di +62 823-2163-2097. Tim kami akan menginformasikan jadwal terdekat, rincian silabus, dan biaya resmi sesuai format belajar yang dipilih.",
+    sortOrder: 6,
+    isPublished: true,
+  },
+];
 
-  const res = await fetch(url, { ...options, headers });
-  const text = await res.text();
-  let data: unknown = null;
+function serializeDocWithDates<T>(
+  id: string,
+  raw: Record<string, unknown>
+): T {
+  return {
+    ...raw,
+    id,
+    createdAt: toIsoString(raw.createdAt),
+    updatedAt: toIsoString(raw.updatedAt),
+  } as unknown as T;
+}
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {
+  return stripUndefinedDeep(obj);
+}
+
+export function formatReadableError(err: unknown, fallback = "Terjadi kesalahan."): string {
+  if (!err) return fallback;
+  const raw = err instanceof Error ? err.message : String(err);
   try {
-    data = text ? JSON.parse(text) : null;
+    const parsed = JSON.parse(raw) as { error?: string; path?: string };
+    if (parsed && typeof parsed.error === "string") {
+      if (parsed.error.toLowerCase().includes("insufficient permissions")) {
+        return `Akses ditolak pada koleksi "${parsed.path || "-"}". Pastikan Anda masuk dengan akun admin Google yang terverifikasi.`;
+      }
+      return parsed.error;
+    }
   } catch {
-    data = null;
+    // Plain error message
   }
+  return raw || fallback;
+}
 
-  if (!res.ok) {
-    const errMsg =
-      data && typeof data === "object" && "error" in data && typeof data.error === "string"
-        ? data.error
-        : `Permintaan gagal (${res.status})`;
-    throw new ApiError(errMsg, res.status);
+function normalizeResourcePayload(
+  resource: string,
+  id: string,
+  payload: unknown
+): Record<string, unknown> {
+  const p = (payload && typeof payload === "object" ? payload : {}) as Record<
+    string,
+    unknown
+  >;
+
+  switch (resource) {
+    case "courses": {
+      const title = String(p.title ?? "").trim().slice(0, 200);
+      const slug = slugify(String(p.slug ?? title)) || id;
+      const category = String(p.category ?? "Teknologi").trim().slice(0, 100);
+      return stripUndefined({
+        id,
+        slug,
+        title,
+        category,
+        categorySlug: slugify(String(p.categorySlug ?? category)).slice(0, 100),
+        pathType: p.pathType === "soft-skills" ? "soft-skills" : "hard-skills",
+        description: String(p.description ?? "").trim().slice(0, 1500),
+        longDescription: String(p.longDescription ?? "").trim().slice(0, 15000),
+        thumbnail: String(p.thumbnail ?? "").trim().slice(0, 600000),
+        visualAccent: String(p.visualAccent ?? "blue").slice(0, 40),
+        level: String(p.level ?? "Beginner").slice(0, 60),
+        levelLabelId: String(p.levelLabelId ?? "Pemula").slice(0, 60),
+        duration: String(p.duration ?? "").slice(0, 100),
+        format: Array.isArray(p.format) ? p.format.slice(0, 10) : ["Online"],
+        price:
+          p.price === null || p.price === undefined || p.price === ""
+            ? null
+            : Number(p.price) || 0,
+        learningOutcomes: Array.isArray(p.learningOutcomes)
+          ? p.learningOutcomes.slice(0, 30)
+          : [],
+        skillsGained: Array.isArray(p.skillsGained)
+          ? p.skillsGained.slice(0, 30)
+          : [],
+        curriculum: Array.isArray(p.curriculum) ? p.curriculum.slice(0, 40) : [],
+        targetParticipants: Array.isArray(p.targetParticipants)
+          ? p.targetParticipants.slice(0, 25)
+          : [],
+        prerequisites: Array.isArray(p.prerequisites)
+          ? p.prerequisites.slice(0, 25)
+          : [],
+        faqs: Array.isArray(p.faqs) ? p.faqs.slice(0, 25) : [],
+        instructorId: String(p.instructorId ?? "").slice(0, 128),
+        isFeatured: Boolean(p.isFeatured),
+        isPublished: p.isPublished !== false,
+        isSampleCurriculum: Boolean(p.isSampleCurriculum),
+        seo:
+          p.seo && typeof p.seo === "object"
+            ? p.seo
+            : { title, description: String(p.description ?? "").slice(0, 160) },
+      });
+    }
+    case "documentation":
+      return stripUndefined({
+        id,
+        title: String(p.title ?? "").trim().slice(0, 200),
+        category: String(p.category ?? "Kegiatan").trim().slice(0, 100),
+        location: String(p.location ?? "").trim().slice(0, 200),
+        dateLabel: String(p.dateLabel ?? "").trim().slice(0, 100),
+        caption: String(p.caption ?? "").trim().slice(0, 1500),
+        image: String(p.image ?? "").trim().slice(0, 600000),
+        webSrc: String(p.webSrc ?? p.image ?? "").trim().slice(0, 600000),
+        orientation: p.orientation === "portrait" ? "portrait" : "landscape",
+        objectPosition: String(p.objectPosition ?? "center").slice(0, 60),
+        alt: String(p.alt ?? p.title ?? "Dokumentasi ARIDEV").slice(0, 300),
+        eventSlug: String(p.eventSlug ?? "").slice(0, 140),
+        isFeatured: Boolean(p.isFeatured),
+        sortOrder: Number.isFinite(Number(p.sortOrder)) ? Number(p.sortOrder) : 0,
+      });
+    case "events": {
+      const title = String(p.title ?? "").trim().slice(0, 200);
+      const slug = slugify(String(p.slug ?? title)) || id;
+      return stripUndefined({
+        id,
+        slug,
+        title,
+        category: String(p.category ?? "Workshop").trim().slice(0, 100),
+        description: String(p.description ?? "").trim().slice(0, 1500),
+        longDescription: String(p.longDescription ?? "").trim().slice(0, 15000),
+        poster: String(p.poster ?? "").trim().slice(0, 600000),
+        posterWebSrc: String(p.posterWebSrc ?? p.poster ?? "").trim().slice(0, 600000),
+        posterFit: String(p.posterFit ?? "cover").slice(0, 30),
+        posterPosition: String(p.posterPosition ?? "center").slice(0, 60),
+        eventDate: String(p.eventDate ?? "").trim().slice(0, 60),
+        startTime: String(p.startTime ?? "").slice(0, 40),
+        endTime: String(p.endTime ?? "").slice(0, 40),
+        location: String(p.location ?? "").trim().slice(0, 200),
+        format: String(p.format ?? "Online").slice(0, 60),
+        registrationDeadline: String(p.registrationDeadline ?? "").slice(0, 60),
+        registrationUrl: String(p.registrationUrl ?? "").slice(0, 500),
+        meetingUrl: String(p.meetingUrl ?? "").slice(0, 500),
+        requirements: Array.isArray(p.requirements) ? p.requirements.slice(0, 30) : [],
+        agenda: Array.isArray(p.agenda) ? p.agenda.slice(0, 40) : [],
+        status: String(p.status ?? "upcoming").slice(0, 40),
+        speaker: String(p.speaker ?? "").slice(0, 200),
+        collaborators: String(p.collaborators ?? "").slice(0, 300),
+        galleryPhotos: Array.isArray(p.galleryPhotos)
+          ? p.galleryPhotos.slice(0, 30)
+          : [],
+        isPublished: p.isPublished !== false,
+        isSampleEvent: Boolean(p.isSampleEvent),
+        seo:
+          p.seo && typeof p.seo === "object"
+            ? p.seo
+            : { title, description: String(p.description ?? "").slice(0, 160) },
+      });
+    }
+    case "mentors":
+      return stripUndefined({
+        id,
+        name: String(p.name ?? "").trim().slice(0, 160),
+        role: String(p.role ?? "").trim().slice(0, 160),
+        industryBackground: String(p.industryBackground ?? "").slice(0, 300),
+        experienceLabel: String(p.experienceLabel ?? "").slice(0, 100),
+        photo: String(p.photo ?? "").trim().slice(0, 600000),
+        photoPosition: String(p.photoPosition ?? "top").slice(0, 60),
+        bio: String(p.bio ?? "").slice(0, 5000),
+        experienceHighlights: Array.isArray(p.experienceHighlights)
+          ? p.experienceHighlights.slice(0, 25)
+          : [],
+        credentialsTitle: String(p.credentialsTitle ?? "").slice(0, 200),
+        certifications: Array.isArray(p.certifications)
+          ? p.certifications.slice(0, 25)
+          : [],
+        specialties: Array.isArray(p.specialties) ? p.specialties.slice(0, 25) : [],
+        portfolioUrl: String(p.portfolioUrl ?? "").slice(0, 500),
+        isVerified: p.isVerified !== false,
+        sortOrder: Number.isFinite(Number(p.sortOrder)) ? Number(p.sortOrder) : 0,
+      });
+    case "faqs":
+      return {
+        id,
+        question: String(p.question ?? "").trim().slice(0, 500),
+        answer: String(p.answer ?? "").trim().slice(0, 4000),
+        sortOrder: Number.isFinite(Number(p.sortOrder)) ? Number(p.sortOrder) : 0,
+        isPublished: p.isPublished !== false,
+      };
+    default:
+      return stripUndefined({ ...p, id });
   }
-
-  return data as T;
 }
 
 // Public API
-export function fetchPublicBootstrap(): Promise<BootstrapResponse> {
-  return requestJson<BootstrapResponse>("/api/public/bootstrap");
+export async function fetchPublicBootstrap(): Promise<BootstrapResponse> {
+  async function runQuery<T>(path: string, op: OperationType, fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (error) {
+      handleFirestoreError(error, op, path);
+    }
+  }
+
+  const [coursesSnap, docsSnap, eventsSnap, mentorsSnap, faqsSnap, settingsSnap] =
+    await Promise.all([
+      runQuery("courses", OperationType.LIST, () =>
+        getDocs(query(collection(db, "courses"), where("isPublished", "==", true), limit(100)))
+      ),
+      runQuery("documentation", OperationType.LIST, () =>
+        getDocs(query(collection(db, "documentation"), orderBy("sortOrder", "asc"), limit(150)))
+      ),
+      runQuery("events", OperationType.LIST, () =>
+        getDocs(query(collection(db, "events"), where("isPublished", "==", true), limit(100)))
+      ),
+      runQuery("mentors", OperationType.LIST, () =>
+        getDocs(query(collection(db, "mentors"), orderBy("sortOrder", "asc"), limit(50)))
+      ),
+      runQuery("faqs", OperationType.LIST, () =>
+        getDocs(query(collection(db, "faqs"), where("isPublished", "==", true), limit(50)))
+      ),
+      runQuery("site_settings/company_profile", OperationType.GET, () =>
+        getDoc(doc(db, "site_settings", "company_profile"))
+      ),
+    ]);
+
+  try {
+    const courses = coursesSnap.docs
+      .map((d) => serializeDocWithDates<Course>(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
+
+    const documentation = docsSnap.docs.map((d) =>
+      serializeDocWithDates<DocumentationRecord>(d.id, d.data() as Record<string, unknown>)
+    );
+
+    const events = eventsSnap.docs
+      .map((d) => serializeDocWithDates<EventItem>(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => String(b.eventDate ?? "").localeCompare(String(a.eventDate ?? "")));
+
+    const mentors = mentorsSnap.docs.map((d) =>
+      serializeDocWithDates<Instructor>(d.id, d.data() as Record<string, unknown>)
+    );
+
+    const faqs = faqsSnap.docs
+      .map((d) => serializeDocWithDates<FaqRecord>(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const settingsData = settingsSnap.exists()
+      ? ((settingsSnap.data()?.data as Partial<SiteSettingsRecord>) ?? {})
+      : {};
+
+    return {
+      courses: courses.length > 0 ? courses : COURSES.filter((c) => c.isPublished),
+      documentation:
+        documentation.length > 0
+          ? documentation
+          : GALLERY_ITEMS.map((g, i) => ({ ...g, isFeatured: i < 4, sortOrder: i + 1 })),
+      events: events.length > 0 ? events : EVENTS.filter((e) => e.isPublished),
+      mentors: mentors.length > 0 ? mentors : INSTRUCTORS,
+      faqs: faqs.length > 0 ? faqs : DEFAULT_FAQS_SEED,
+      settings: settingsData,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, "public/bootstrap");
+  }
 }
 
-export function submitPublicInquiry(payload: {
+export async function submitPublicInquiry(payload: {
   fullName: string;
   email: string;
   phone: string;
@@ -139,147 +461,555 @@ export function submitPublicInquiry(payload: {
   format: string;
   message: string;
 }): Promise<{ id: string; message: string }> {
-  return requestJson("/api/public/inquiries", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  const fullName = payload.fullName.trim().slice(0, 160);
+  const email = payload.email.trim().toLowerCase().slice(0, 200);
+  const phone = payload.phone.trim().slice(0, 40);
+  const interest = payload.interest.trim().slice(0, 200) || "Konsultasi Umum";
+  const format = payload.format.trim().slice(0, 80) || "Online";
+  const message = payload.message.trim().slice(0, 4000);
+
+  if (fullName.length < 2) throw new ApiError("Nama lengkap minimal 2 karakter.", 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ApiError("Format email tidak valid.", 400);
+  }
+  if (message.length < 5) throw new ApiError("Pesan minimal 5 karakter.", 400);
+
+  const id = generateSafeId("inq");
+  try {
+    await setDoc(doc(db, "inquiries", id), {
+      id,
+      fullName,
+      email,
+      phone,
+      interest,
+      format,
+      message,
+      status: "baru",
+      adminNotes: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id,
+      message: "Pesan Anda berhasil dikirim. Tim kami akan segera menghubungi Anda.",
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `inquiries/${id}`);
+  }
 }
 
-// Admin Auth API
-export function fetchAdminAuthStatus(): Promise<{
+// Legacy auth stubs kept for clean compilation while AdminAuthGate uses Google SSO
+export async function fetchAdminAuthStatus(): Promise<{
   needsSetup: boolean;
   envPasswordEnabled: boolean;
 }> {
-  return requestJson("/api/admin/auth/status");
+  return { needsSetup: false, envPasswordEnabled: false };
 }
 
-export function setupAdminAccount(payload: {
+export async function setupAdminAccount(_payload: {
   username: string;
   email: string;
   password: string;
 }): Promise<{ token: string; expiresAt: number; admin: { id: string; label: string; email?: string } }> {
-  return requestJson("/api/admin/auth/setup", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  throw new ApiError("Gunakan login Google admin yang telah diotorisasi.", 400);
 }
 
-export function loginAdmin(payload: {
+export async function loginAdmin(_payload: {
   identifier: string;
   password: string;
 }): Promise<{ token: string; expiresAt: number; admin: { id: string; label: string; email?: string } }> {
-  return requestJson("/api/admin/auth/login", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  throw new ApiError("Gunakan tombol Masuk dengan Google untuk akun admin.", 400);
 }
 
-export function logoutAdmin(token: string): Promise<{ ok: boolean }> {
-  return requestJson("/api/admin/auth/logout", { method: "POST" }, token);
+export async function logoutAdmin(_token: string): Promise<{ ok: boolean }> {
+  return { ok: true };
 }
 
 // Admin Overview & Uploads
-export function fetchAdminOverview(token: string): Promise<AdminOverviewResponse> {
-  return requestJson("/api/admin/overview", {}, token);
+export async function fetchAdminOverview(_token: string): Promise<AdminOverviewResponse> {
+  async function safeCount(
+    label: string,
+    qRef: ReturnType<typeof query> | ReturnType<typeof collection>
+  ): Promise<number> {
+    try {
+      const res = await getCountFromServer(qRef);
+      return res.data().count;
+    } catch {
+      try {
+        const snap = await getDocs(query(qRef as ReturnType<typeof collection>, limit(500)));
+        return snap.size;
+      } catch (err) {
+        console.error(`Overview count failed for ${label}:`, err);
+        return 0;
+      }
+    }
+  }
+
+  const [
+    courses,
+    publishedCourses,
+    documentation,
+    events,
+    mentors,
+    faqs,
+    inquiries,
+    newInquiries,
+    users,
+    pendingPayments,
+  ] = await Promise.all([
+    safeCount("courses", collection(db, "courses")),
+    safeCount("courses:published", query(collection(db, "courses"), where("isPublished", "==", true))),
+    safeCount("documentation", collection(db, "documentation")),
+    safeCount("events", collection(db, "events")),
+    safeCount("mentors", collection(db, "mentors")),
+    safeCount("faqs", collection(db, "faqs")),
+    safeCount("inquiries", collection(db, "inquiries")),
+    safeCount("inquiries:baru", query(collection(db, "inquiries"), where("status", "==", "baru"))),
+    safeCount("belajar_students", collection(db, "belajar_students")),
+    safeCount(
+      "belajar_payments:pending",
+      query(collection(db, "belajar_payments"), where("status", "==", "menunggu_verifikasi"))
+    ),
+  ]);
+
+  let recentInquiries: InquiryRecord[] = [];
+  try {
+    const recentInqSnap = await getDocs(
+      query(collection(db, "inquiries"), orderBy("createdAt", "desc"), limit(6))
+    );
+    recentInquiries = recentInqSnap.docs.map((d) =>
+      serializeDocWithDates<InquiryRecord>(d.id, d.data() as Record<string, unknown>)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, "inquiries");
+  }
+
+  return {
+    stats: {
+      courses,
+      publishedCourses,
+      documentation,
+      events,
+      mentors,
+      faqs,
+      inquiries,
+      newInquiries,
+      users,
+      pendingPayments,
+    },
+    recentInquiries,
+    database: {
+      engine: "Firebase Firestore",
+      filename: "cloud-firestore",
+      sizeBytes: 0,
+    },
+  };
 }
 
-export function uploadAdminImage(
-  token: string,
+export async function uploadAdminImage(
+  _token: string,
   dataUrl: string
 ): Promise<{ url: string; mime: string; sizeBytes: number }> {
-  return requestJson(
-    "/api/admin/uploads",
-    { method: "POST", body: JSON.stringify({ dataUrl }) },
-    token
-  );
+  if (!/^data:image\/(jpeg|png|webp);base64,/i.test(dataUrl)) {
+    throw new ApiError("Hanya format JPEG, PNG, atau WebP yang diizinkan.", 400);
+  }
+  const compressed = await compressImageDataUrl(dataUrl, 1280, 420_000);
+  return {
+    url: compressed.dataUrl,
+    mime: compressed.mime,
+    sizeBytes: compressed.dataUrl.length,
+  };
 }
 
 // Generic Admin Resource Helpers
-export function adminList<T>(resource: string, token: string): Promise<{ items: T[] }> {
-  return requestJson(`/api/admin/${resource}`, {}, token);
+export async function adminList<T>(resource: string, _token: string): Promise<{ items: T[] }> {
+  try {
+    const snap = await getDocs(query(collection(db, resource), limit(200)));
+    const items = snap.docs.map((d) =>
+      serializeDocWithDates<T>(d.id, d.data() as Record<string, unknown>)
+    );
+    if (resource === "documentation" || resource === "mentors" || resource === "faqs") {
+      (items as unknown as { sortOrder?: number }[]).sort(
+        (a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0)
+      );
+    } else if (resource === "inquiries") {
+      (items as unknown as { createdAt?: string }[]).sort((a, b) =>
+        String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))
+      );
+    }
+    return { items };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, resource);
+  }
 }
 
-export function adminCreate<T>(
+export async function adminCreate<T>(
   resource: string,
   payload: unknown,
-  token: string
+  _token: string
 ): Promise<{ item: T }> {
-  return requestJson(
-    `/api/admin/${resource}`,
-    { method: "POST", body: JSON.stringify(payload) },
-    token
-  );
+  const prefix = resource.slice(0, 3);
+  const id = generateSafeId(prefix);
+  const data = normalizeResourcePayload(resource, id, payload);
+  try {
+    await setDoc(doc(db, resource, id), {
+      ...data,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { item: { ...data, id } as T };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `${resource}/${id}`);
+  }
 }
 
-export function adminUpdate<T>(
+export async function adminUpdate<T>(
   resource: string,
   id: string,
   payload: unknown,
-  token: string
+  _token: string
 ): Promise<{ item: T }> {
-  return requestJson(
-    `/api/admin/${resource}/${encodeURIComponent(id)}`,
-    { method: "PUT", body: JSON.stringify(payload) },
-    token
-  );
+  const data = normalizeResourcePayload(resource, id, payload);
+  try {
+    const ref = doc(db, resource, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        ...data,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        ...data,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return { item: { ...data, id } as T };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${resource}/${id}`);
+  }
 }
 
-export function adminPatch<T>(
+export async function adminPatch<T>(
   resource: string,
   id: string,
   payload: unknown,
-  token: string
+  _token: string
 ): Promise<{ item: T }> {
-  return requestJson(
-    `/api/admin/${resource}/${encodeURIComponent(id)}`,
-    { method: "PATCH", body: JSON.stringify(payload) },
-    token
-  );
+  const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  try {
+    const ref = doc(db, resource, id);
+    const patchData: Record<string, unknown> = {
+      ...stripUndefined(p),
+      updatedAt: serverTimestamp(),
+    };
+    await updateDoc(ref, patchData);
+    const updated = await getDoc(ref);
+    return {
+      item: serializeDocWithDates<T>(id, (updated.data() ?? {}) as Record<string, unknown>),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${resource}/${id}`);
+  }
 }
 
-export function adminDelete(
+export async function adminDelete(
   resource: string,
   id: string,
-  token: string
+  _token: string
 ): Promise<{ ok: boolean }> {
-  return requestJson(
-    `/api/admin/${resource}/${encodeURIComponent(id)}`,
-    { method: "DELETE" },
-    token
-  );
+  try {
+    await deleteDoc(doc(db, resource, id));
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${resource}/${id}`);
+  }
 }
 
-export function fetchAdminSettings(
-  token: string
+export async function fetchAdminSettings(
+  _token: string
 ): Promise<{ settings: SiteSettingsRecord }> {
-  return requestJson("/api/admin/settings", {}, token);
+  try {
+    const snap = await getDoc(doc(db, "site_settings", "company_profile"));
+    const base: SiteSettingsRecord = {
+      brandName: SITE_CONFIG.brandName,
+      legalName: SITE_CONFIG.legalName,
+      foundedYear: SITE_CONFIG.foundedYear,
+      websiteUrl: SITE_CONFIG.websiteUrl,
+      tagline: SITE_CONFIG.tagline,
+      regionFocus: SITE_CONFIG.regionFocus,
+      whatsappNumber: SITE_CONFIG.whatsappNumber ?? "",
+      whatsappDisplay: SITE_CONFIG.whatsappDisplay,
+      contactEmail: SITE_CONFIG.contactEmail ?? "",
+      officialAddress: SITE_CONFIG.officialAddress,
+      operatingHours: SITE_CONFIG.operatingHours,
+      instagram: SITE_CONFIG.socialLinks.instagram ?? "",
+      linkedin: SITE_CONFIG.socialLinks.linkedin ?? "",
+      youtube: SITE_CONFIG.socialLinks.youtube ?? "",
+      github: SITE_CONFIG.socialLinks.github ?? "",
+    };
+    if (!snap.exists()) return { settings: base };
+    const stored = (snap.data()?.data ?? {}) as Partial<SiteSettingsRecord>;
+    return { settings: { ...base, ...stored } };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, "site_settings/company_profile");
+  }
 }
 
-export function updateAdminSettings(
-  token: string,
+export async function updateAdminSettings(
+  _token: string,
   settings: SiteSettingsRecord
 ): Promise<{ settings: SiteSettingsRecord }> {
-  return requestJson(
-    "/api/admin/settings",
-    { method: "PUT", body: JSON.stringify(settings) },
-    token
-  );
+  try {
+    await setDoc(doc(db, "site_settings", "company_profile"), {
+      key: "company_profile",
+      data: settings,
+      updatedAt: serverTimestamp(),
+    });
+    return { settings };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, "site_settings/company_profile");
+  }
 }
 
-export async function downloadAdminBackup(token: string): Promise<void> {
-  const res = await fetch("/api/admin/backup", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    throw new ApiError("Gagal mengunduh cadangan database.", res.status);
+export async function seedAllInitialDataToFirestore(): Promise<{
+  seededCollections: number;
+  counts: {
+    courses: number;
+    documentation: number;
+    events: number;
+    mentors: number;
+    faqs: number;
+    belajarCourses: number;
+    belajarChapters: number;
+    belajarLessons: number;
+  };
+}> {
+  if (!auth.currentUser) {
+    throw new ApiError("Silakan login sebagai admin terlebih dahulu.", 401);
   }
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `aridev-sqlite-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+
+  async function existingIds(colName: string): Promise<Set<string>> {
+    try {
+      const snap = await getDocs(query(collection(db, colName), limit(500)));
+      return new Set(snap.docs.map((d) => d.id));
+    } catch {
+      return new Set();
+    }
+  }
+
+  const [
+    exCourses,
+    exMentors,
+    exDocs,
+    exEvents,
+    exFaqs,
+    exBCourses,
+    exBChapters,
+    exBLessons,
+  ] = await Promise.all([
+    existingIds("courses"),
+    existingIds("mentors"),
+    existingIds("documentation"),
+    existingIds("events"),
+    existingIds("faqs"),
+    existingIds("belajar_courses"),
+    existingIds("belajar_chapters"),
+    existingIds("belajar_lessons"),
+  ]);
+
+  const batch = writeBatch(db);
+  const writeVersioned = (
+    colName: string,
+    id: string,
+    existingSet: Set<string>,
+    payload: Record<string, unknown>
+  ) => {
+    const clean = stripUndefinedDeep(payload);
+    const ref = doc(db, colName, id);
+    if (existingSet.has(id)) {
+      batch.update(ref, { ...clean, updatedAt: serverTimestamp() });
+    } else {
+      batch.set(ref, { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+  };
+
+  // Courses (9)
+  for (const c of COURSES) {
+    const id = String(c.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+    writeVersioned("courses", id, exCourses, {
+      ...c,
+      id,
+      instructorId: c.instructorId ?? "",
+      price: typeof c.price === "number" ? c.price : null,
+      thumbnail: c.thumbnail ?? "",
+      visualAccent: c.visualAccent ?? "blue",
+    });
+  }
+
+  // Mentors (2)
+  INSTRUCTORS.forEach((m, idx) => {
+    const id = String(m.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+    writeVersioned("mentors", id, exMentors, {
+      ...m,
+      id,
+      portfolioUrl: m.portfolioUrl ?? "",
+      photoPosition: m.photoPosition ?? "top",
+      credentialsTitle: m.credentialsTitle ?? "",
+      isVerified: Boolean(m.isVerified),
+      sortOrder: idx + 1,
+    });
+  });
+
+  // Documentation (9)
+  GALLERY_ITEMS.forEach((g, idx) => {
+    const id = String(g.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+    writeVersioned("documentation", id, exDocs, {
+      ...g,
+      id,
+      webSrc: g.webSrc ?? g.image,
+      objectPosition: g.objectPosition ?? "center",
+      eventSlug: "",
+      isFeatured: idx < 4,
+      sortOrder: idx + 1,
+    });
+  });
+
+  // Events (9)
+  for (const e of EVENTS) {
+    const id = String(e.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+    writeVersioned("events", id, exEvents, {
+      ...e,
+      id,
+      poster: e.poster ?? "",
+      posterWebSrc: e.posterWebSrc ?? e.poster ?? "",
+      posterFit: e.posterFit ?? "cover",
+      posterPosition: e.posterPosition ?? "center",
+      registrationDeadline: e.registrationDeadline ?? "",
+      registrationUrl: e.registrationUrl ?? "",
+      meetingUrl: e.meetingUrl ?? "",
+      speaker: e.speaker ?? "",
+      collaborators: e.collaborators ?? "",
+      galleryPhotos: e.galleryPhotos ?? [],
+    });
+  }
+
+  // FAQs (6)
+  for (const f of DEFAULT_FAQS_SEED) {
+    writeVersioned("faqs", f.id, exFaqs, { ...f });
+  }
+
+  // Site Settings (company_profile & belajar_payment_info)
+  batch.set(doc(db, "site_settings", "company_profile"), {
+    key: "company_profile",
+    data: {
+      brandName: SITE_CONFIG.brandName,
+      legalName: SITE_CONFIG.legalName,
+      foundedYear: SITE_CONFIG.foundedYear,
+      websiteUrl: SITE_CONFIG.websiteUrl,
+      tagline: SITE_CONFIG.tagline,
+      regionFocus: SITE_CONFIG.regionFocus,
+      whatsappNumber: SITE_CONFIG.whatsappNumber ?? "",
+      whatsappDisplay: SITE_CONFIG.whatsappDisplay,
+      contactEmail: SITE_CONFIG.contactEmail ?? "",
+      officialAddress: SITE_CONFIG.officialAddress,
+      operatingHours: SITE_CONFIG.operatingHours,
+      instagram: SITE_CONFIG.socialLinks.instagram ?? "",
+      linkedin: SITE_CONFIG.socialLinks.linkedin ?? "",
+      youtube: SITE_CONFIG.socialLinks.youtube ?? "",
+      github: SITE_CONFIG.socialLinks.github ?? "",
+    },
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(doc(db, "site_settings", "belajar_payment_info"), {
+    key: "belajar_payment_info",
+    data: DEFAULT_BELAJAR_PAYMENT_INFO,
+    updatedAt: serverTimestamp(),
+  });
+
+  // Video LMS courses (4), chapters (9), lessons (24), lesson_media (24)
+  const defaultMentorId = INSTRUCTORS[0]?.id ?? "";
+  let belajarChapters = 0;
+  let belajarLessons = 0;
+  for (const c of SEED_BELAJAR_COURSES) {
+    writeVersioned("belajar_courses", c.id, exBCourses, {
+      id: c.id,
+      slug: c.slug,
+      title: c.title,
+      subtitle: c.subtitle,
+      description: c.description,
+      category: c.category,
+      level: c.level,
+      thumbnail: c.thumbnail,
+      trailerUrl: c.trailerUrl,
+      price: c.price,
+      totalDurationLabel: c.totalDurationLabel,
+      tools: c.tools,
+      outcomes: c.outcomes,
+      instructorId: c.instructorId || defaultMentorId,
+      isFeatured: c.isFeatured,
+      isPublished: c.isPublished,
+      sortOrder: c.sortOrder,
+    });
+
+    c.chapters.forEach((ch, ci) => {
+      belajarChapters += 1;
+      writeVersioned("belajar_chapters", ch.id, exBChapters, {
+        id: ch.id,
+        courseId: c.id,
+        title: ch.title,
+        sortOrder: ci + 1,
+      });
+
+      ch.lessons.forEach((l, li) => {
+        belajarLessons += 1;
+        writeVersioned("belajar_lessons", l.id, exBLessons, {
+          id: l.id,
+          chapterId: ch.id,
+          courseId: c.id,
+          title: l.title,
+          summary: l.summary,
+          durationLabel: l.durationLabel,
+          durationSeconds: l.durationSeconds,
+          isFreePreview: l.isFreePreview,
+          sortOrder: li + 1,
+        });
+
+        batch.set(doc(db, "belajar_lesson_media", l.id), {
+          lessonId: l.id,
+          courseId: c.id,
+          isFreePreview: l.isFreePreview,
+          videoUrl: l.videoUrl,
+          resources: l.resources,
+          updatedAt: serverTimestamp(),
+        });
+      });
+    });
+  }
+
+  try {
+    await batch.commit();
+    return {
+      seededCollections: 7,
+      counts: {
+        courses: COURSES.length,
+        documentation: GALLERY_ITEMS.length,
+        events: EVENTS.length,
+        mentors: INSTRUCTORS.length,
+        faqs: DEFAULT_FAQS_SEED.length,
+        belajarCourses: SEED_BELAJAR_COURSES.length,
+        belajarChapters,
+        belajarLessons,
+      },
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, "admin/seed");
+  }
+}
+
+export async function downloadAdminBackup(_token: string): Promise<void> {
+  const { exportFirestoreBackup } = await import("./backupApi");
+  await exportFirestoreBackup({ includeProofs: true });
 }

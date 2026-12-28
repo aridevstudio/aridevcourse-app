@@ -1,11 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { BookOpen, Lock, Mail, Phone, User } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, ShieldCheck } from "lucide-react";
 import { useBelajarAuth } from "../../context/BelajarAuthContext";
-import {
-  loginBelajarStudent,
-  loginBelajarWithGoogle,
-  registerBelajarStudent,
-} from "../../lib/belajarApi";
+import { syncGoogleStudentToFirestore } from "../../lib/belajarApi";
 import { signInWithGooglePopup } from "../../lib/firebaseAuth";
 
 interface BelajarAuthFormProps {
@@ -24,12 +20,6 @@ export function BelajarAuthForm({
   onSuccess,
 }: BelajarAuthFormProps) {
   const { setSession } = useBelajarAuth();
-  const [mode, setMode] = useState<"login" | "register">(defaultMode);
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,8 +27,13 @@ export function BelajarAuthForm({
     setError(null);
     setGoogleLoading(true);
     try {
-      const { accessToken } = await signInWithGooglePopup();
-      const res = await loginBelajarWithGoogle(accessToken);
+      const profile = await signInWithGooglePopup();
+      const res = await syncGoogleStudentToFirestore({
+        uid: profile.uid,
+        email: profile.email,
+        displayName: profile.displayName,
+        photoURL: profile.photoURL,
+      });
       setSession(res.token, res.student);
       onSuccess?.();
     } catch (err) {
@@ -58,38 +53,6 @@ export function BelajarAuthForm({
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      if (mode === "register") {
-        const res = await registerBelajarStudent({
-          fullName: fullName.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          password,
-        });
-        setSession(res.token, res.student);
-      } else {
-        const res = await loginBelajarStudent({
-          email: email.trim(),
-          password,
-        });
-        setSession(res.token, res.student);
-      }
-      onSuccess?.();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal memproses autentikasi siswa."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const busy = submitting || googleLoading;
-
   return (
     <div
       className={`rounded-2xl border border-slate-200 bg-white ${
@@ -108,12 +71,20 @@ export function BelajarAuthForm({
         </div>
       )}
 
-      {/* Official-style Google SSO button */}
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+        >
+          {error}
+        </div>
+      )}
+
       <button
         type="button"
-        disabled={busy}
+        disabled={googleLoading}
         onClick={() => void handleGoogleSso()}
-        className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-700/20 disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-700/20 disabled:opacity-60"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -141,183 +112,20 @@ export function BelajarAuthForm({
         <span>
           {googleLoading
             ? "Menghubungkan ke Google..."
-            : mode === "register"
-            ? "Daftar dengan Google"
+            : defaultMode === "register"
+            ? "Daftar / Masuk dengan Google"
             : "Masuk dengan Google"}
         </span>
       </button>
 
-      <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
-        <span className="text-[11px] font-medium text-slate-500">atau gunakan email</span>
-        <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+      <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+        <p>
+          Pendaftaran dan login menggunakan akun Google resmi yang terverifikasi.
+          Progres kelas, riwayat pembayaran, dan sertifikat Anda tersimpan aman di
+          Firebase Firestore.
+        </p>
       </div>
-
-      <div
-        role="tablist"
-        aria-label="Mode masuk siswa"
-        className="mb-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "login"}
-          onClick={() => {
-            setMode("login");
-            setError(null);
-          }}
-          className={`whitespace-nowrap rounded-md py-2 text-xs font-semibold transition-colors ${
-            mode === "login"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          Masuk
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "register"}
-          onClick={() => {
-            setMode("register");
-            setError(null);
-          }}
-          className={`whitespace-nowrap rounded-md py-2 text-xs font-semibold transition-colors ${
-            mode === "register"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          Daftar Akun
-        </button>
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-3.5">
-        {mode === "register" && (
-          <>
-            <div>
-              <label
-                htmlFor="bjr-full-name"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                Nama Lengkap
-              </label>
-              <div className="relative">
-                <User
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  id="bjr-full-name"
-                  type="text"
-                  required
-                  minLength={2}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nama lengkap untuk sertifikat"
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="bjr-phone"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                Nomor WhatsApp
-              </label>
-              <div className="relative">
-                <Phone
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  id="bjr-phone"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="08xxxxxxxxxx"
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
-                />
-              </div>
-            </div>
-          </>
-        )}
-
-        <div>
-          <label
-            htmlFor="bjr-email"
-            className="mb-1 block text-xs font-semibold text-slate-700"
-          >
-            Email
-          </label>
-          <div className="relative">
-            <Mail
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              id="bjr-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@email.com"
-              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="bjr-password"
-            className="mb-1 block text-xs font-semibold text-slate-700"
-          >
-            Kata Sandi
-          </label>
-          <div className="relative">
-            <Lock
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              id="bjr-password"
-              type="password"
-              required
-              minLength={mode === "register" ? 8 : 1}
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === "register" ? "Minimal 8 karakter" : "Masukkan kata sandi"}
-              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:opacity-60"
-        >
-          {submitting
-            ? "Memproses..."
-            : mode === "register"
-            ? "Daftar & Mulai Belajar"
-            : "Masuk ke Dashboard"}
-        </button>
-      </form>
     </div>
   );
 }

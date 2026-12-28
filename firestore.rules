@@ -1,0 +1,712 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCompositeId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'aridevstudio@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isActiveStudent() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/belajar_students/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/belajar_students/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function hasActiveEnrollment(courseId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/belajar_enrollments/$(request.auth.uid + '__' + courseId)) &&
+        get(/databases/$(database)/documents/belajar_enrollments/$(request.auth.uid + '__' + courseId)).data.accessStatus == 'aktif';
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'label', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'label', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['id', 'fullName', 'email', 'phone', 'interest', 'format', 'message', 'status', 'adminNotes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'fullName', 'email', 'phone', 'interest', 'format', 'message', 'status', 'adminNotes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 200 &&
+        data.format is string && data.format.size() >= 1 && data.format.size() <= 80 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 4000 &&
+        data.status in ['baru', 'diproses', 'selesai'] &&
+        data.adminNotes is string && data.adminNotes.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'category', 'isPublished', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+        data.isPublished is bool &&
+        isOptionalString(data, 'categorySlug', 100) &&
+        isOptionalString(data, 'pathType', 40) &&
+        isOptionalString(data, 'description', 1500) &&
+        isOptionalString(data, 'longDescription', 15000) &&
+        isOptionalString(data, 'thumbnail', 600000) &&
+        isOptionalString(data, 'visualAccent', 40) &&
+        isOptionalString(data, 'level', 60) &&
+        isOptionalString(data, 'levelLabelId', 60) &&
+        isOptionalString(data, 'duration', 100) &&
+        isOptionalString(data, 'instructorId', 128) &&
+        isOptionalList(data, 'format', 10) &&
+        isOptionalList(data, 'learningOutcomes', 30) &&
+        isOptionalList(data, 'skillsGained', 30) &&
+        isOptionalList(data, 'curriculum', 40) &&
+        isOptionalList(data, 'targetParticipants', 25) &&
+        isOptionalList(data, 'prerequisites', 25) &&
+        isOptionalList(data, 'faqs', 25) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentation(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'image', 'alt', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+        data.image is string && data.image.size() <= 600000 &&
+        data.alt is string && data.alt.size() <= 300 &&
+        data.sortOrder is number &&
+        isOptionalString(data, 'location', 200) &&
+        isOptionalString(data, 'dateLabel', 100) &&
+        isOptionalString(data, 'caption', 1500) &&
+        isOptionalString(data, 'webSrc', 600000) &&
+        isOptionalString(data, 'orientation', 20) &&
+        isOptionalString(data, 'objectPosition', 60) &&
+        isOptionalString(data, 'eventSlug', 140) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'eventDate', 'status', 'isPublished', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.eventDate is string && data.eventDate.size() <= 60 &&
+        data.status is string && data.status.size() <= 40 &&
+        data.isPublished is bool &&
+        isOptionalString(data, 'category', 100) &&
+        isOptionalString(data, 'description', 1500) &&
+        isOptionalString(data, 'longDescription', 15000) &&
+        isOptionalString(data, 'poster', 600000) &&
+        isOptionalString(data, 'posterWebSrc', 600000) &&
+        isOptionalString(data, 'location', 200) &&
+        isOptionalString(data, 'format', 60) &&
+        isOptionalString(data, 'registrationUrl', 500) &&
+        isOptionalString(data, 'meetingUrl', 500) &&
+        isOptionalList(data, 'requirements', 30) &&
+        isOptionalList(data, 'agenda', 40) &&
+        isOptionalList(data, 'galleryPhotos', 30) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMentor(data) {
+      return data.keys().hasAll(['id', 'name', 'role', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 160 &&
+        data.sortOrder is number &&
+        isOptionalString(data, 'industryBackground', 300) &&
+        isOptionalString(data, 'experienceLabel', 100) &&
+        isOptionalString(data, 'photo', 600000) &&
+        isOptionalString(data, 'bio', 5000) &&
+        isOptionalString(data, 'portfolioUrl', 500) &&
+        isOptionalList(data, 'experienceHighlights', 25) &&
+        isOptionalList(data, 'certifications', 25) &&
+        isOptionalList(data, 'specialties', 25) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFaq(data) {
+      return data.keys().hasAll(['id', 'question', 'answer', 'sortOrder', 'isPublished', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'question', 'answer', 'sortOrder', 'isPublished', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 500 &&
+        data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 4000 &&
+        data.sortOrder is number &&
+        data.isPublished is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSetting(data) {
+      return data.keys().hasAll(['key', 'data', 'updatedAt']) &&
+        data.keys().hasOnly(['key', 'data', 'updatedAt']) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 80 &&
+        data.data is map &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['id', 'fullName', 'email', 'phone', 'avatarUrl', 'authProvider', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'fullName', 'email', 'phone', 'avatarUrl', 'authProvider', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.avatarUrl is string && data.avatarUrl.size() <= 600 &&
+        data.authProvider in ['google', 'password', 'both'] &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBelajarCourse(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'price', 'isPublished', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.price is number && data.price >= 0 && data.price <= 100000000 &&
+        data.isPublished is bool &&
+        data.sortOrder is number &&
+        isOptionalString(data, 'subtitle', 500) &&
+        isOptionalString(data, 'description', 8000) &&
+        isOptionalString(data, 'category', 100) &&
+        isOptionalString(data, 'level', 60) &&
+        isOptionalString(data, 'thumbnail', 600000) &&
+        isOptionalString(data, 'trailerUrl', 500) &&
+        isOptionalString(data, 'totalDurationLabel', 80) &&
+        isOptionalString(data, 'instructorId', 128) &&
+        isOptionalList(data, 'tools', 25) &&
+        isOptionalList(data, 'outcomes', 25) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBelajarChapter(data) {
+      return data.keys().hasAll(['id', 'courseId', 'title', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'courseId', 'title', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.courseId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBelajarLesson(data) {
+      return data.keys().hasAll(['id', 'chapterId', 'courseId', 'title', 'summary', 'durationLabel', 'durationSeconds', 'isFreePreview', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'chapterId', 'courseId', 'title', 'summary', 'durationLabel', 'durationSeconds', 'isFreePreview', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.chapterId) &&
+        isValidId(data.courseId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.summary is string && data.summary.size() <= 2000 &&
+        data.durationLabel is string && data.durationLabel.size() <= 40 &&
+        data.durationSeconds is number && data.durationSeconds >= 0 &&
+        data.isFreePreview is bool &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBelajarLessonMedia(data) {
+      return data.keys().hasAll(['lessonId', 'courseId', 'isFreePreview', 'videoUrl', 'resources', 'updatedAt']) &&
+        data.keys().hasOnly(['lessonId', 'courseId', 'isFreePreview', 'videoUrl', 'resources', 'updatedAt']) &&
+        isValidId(data.lessonId) &&
+        isValidId(data.courseId) &&
+        data.isFreePreview is bool &&
+        data.videoUrl is string && data.videoUrl.size() <= 1000 &&
+        data.resources is list && data.resources.size() <= 20 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnrollment(data) {
+      return data.keys().hasAll(['id', 'studentId', 'courseId', 'priceSnapshot', 'accessStatus', 'lastLessonId', 'certificateCode', 'completedAt', 'adminNotes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentId', 'courseId', 'priceSnapshot', 'accessStatus', 'lastLessonId', 'certificateCode', 'completedAt', 'adminNotes', 'createdAt', 'updatedAt']) &&
+        isValidCompositeId(data.id) &&
+        isValidId(data.studentId) &&
+        isValidId(data.courseId) &&
+        data.priceSnapshot is number && data.priceSnapshot >= 0 &&
+        data.accessStatus in ['aktif', 'menunggu_konfirmasi', 'dibatalkan'] &&
+        data.lastLessonId is string && data.lastLessonId.size() <= 128 &&
+        data.certificateCode is string && data.certificateCode.size() <= 80 &&
+        (data.completedAt == null || (data.completedAt is string && data.completedAt.size() <= 60)) &&
+        data.adminNotes is string && data.adminNotes.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      return data.keys().hasAll(['id', 'studentId', 'courseId', 'lessonId', 'isCompleted', 'note', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentId', 'courseId', 'lessonId', 'isCompleted', 'note', 'updatedAt']) &&
+        isValidCompositeId(data.id) &&
+        isValidId(data.studentId) &&
+        isValidId(data.courseId) &&
+        isValidId(data.lessonId) &&
+        data.isCompleted is bool &&
+        data.note is string && data.note.size() <= 4000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDiscussion(data) {
+      return data.keys().hasAll(['id', 'courseId', 'lessonId', 'authorType', 'authorName', 'studentId', 'body', 'parentId', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'courseId', 'lessonId', 'authorType', 'authorName', 'studentId', 'body', 'parentId', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.courseId) &&
+        isValidId(data.lessonId) &&
+        data.authorType in ['student', 'mentor'] &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 160 &&
+        (data.studentId == null || isValidId(data.studentId)) &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 3000 &&
+        (data.parentId == null || isValidId(data.parentId)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'id', 'invoiceCode', 'enrollmentId', 'studentId', 'courseId', 'amount',
+          'paymentMethod', 'senderName', 'senderBank', 'transferDate', 'notes',
+          'hasProof', 'proofMime', 'proofOriginalName', 'status', 'rejectionReason',
+          'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'invoiceCode', 'enrollmentId', 'studentId', 'courseId', 'amount',
+          'paymentMethod', 'senderName', 'senderBank', 'transferDate', 'notes',
+          'hasProof', 'proofMime', 'proofOriginalName', 'status', 'rejectionReason',
+          'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.invoiceCode is string && data.invoiceCode.size() >= 4 && data.invoiceCode.size() <= 60 &&
+        isValidCompositeId(data.enrollmentId) &&
+        isValidId(data.studentId) &&
+        isValidId(data.courseId) &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        data.paymentMethod is string && data.paymentMethod.size() <= 80 &&
+        data.senderName is string && data.senderName.size() <= 160 &&
+        data.senderBank is string && data.senderBank.size() <= 100 &&
+        data.transferDate is string && data.transferDate.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.hasProof is bool &&
+        data.proofMime is string && data.proofMime.size() <= 80 &&
+        data.proofOriginalName is string && data.proofOriginalName.size() <= 200 &&
+        data.status in ['menunggu_pembayaran', 'menunggu_verifikasi', 'disetujui', 'ditolak'] &&
+        data.rejectionReason is string && data.rejectionReason.size() <= 1000 &&
+        (data.reviewedBy == null || (data.reviewedBy is string && data.reviewedBy.size() <= 160)) &&
+        (data.reviewedAt == null || (data.reviewedAt is string && data.reviewedAt.size() <= 60)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentProof(data) {
+      return data.keys().hasAll(['paymentId', 'studentId', 'mime', 'originalName', 'dataUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['paymentId', 'studentId', 'mime', 'originalName', 'dataUrl', 'updatedAt']) &&
+        isValidId(data.paymentId) &&
+        isValidId(data.studentId) &&
+        data.mime in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] &&
+        data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 200 &&
+        data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 900000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---- Connectivity probe ----
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // ---- Admin Whitelist ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // ---- Public Catalog & Content (Admin CRUD) ----
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /documentation/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(docId) && isValidDocumentation(incoming()) && incoming().id == docId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(docId) && isValidDocumentation(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    match /mentors/{mentorId} {
+      allow get: if isValidId(mentorId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(mentorId) && isValidMentor(incoming()) && incoming().id == mentorId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(mentorId) && isValidMentor(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(mentorId);
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(faqId) && isValidFaq(incoming()) && incoming().id == faqId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(faqId) && isValidFaq(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(faqId);
+    }
+
+    match /site_settings/{settingKey} {
+      allow get: if isValidId(settingKey) && (
+        settingKey == 'company_profile' ||
+        settingKey == 'belajar_payment_info' ||
+        (settingKey == 'certificate_template' && isVerified()) ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingKey) && isValidSiteSetting(incoming()) && incoming().key == settingKey && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settingKey) && isValidSiteSetting(incoming()) && incoming().key == existing().key && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingKey);
+    }
+
+    // ---- Sequential Certificate Counters ----
+    match /certificate_counters/{counterId} {
+      allow get: if isValidId(counterId) && (isVerified() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(counterId) &&
+        incoming().keys().hasAll(['seq', 'updatedAt']) &&
+        incoming().keys().hasOnly(['seq', 'updatedAt']) &&
+        incoming().seq is int &&
+        incoming().seq >= 1 &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isVerified() && incoming().seq == 1));
+      allow update: if isValidId(counterId) &&
+        incoming().keys().hasAll(['seq', 'updatedAt']) &&
+        incoming().keys().hasOnly(['seq', 'updatedAt']) &&
+        incoming().seq is int &&
+        incoming().seq >= 1 &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isVerified() && incoming().seq == existing().seq + 1));
+      allow delete: if isAdmin() && isValidId(counterId);
+    }
+
+    // ---- Contact Inquiries (Public Create, Admin Read/Manage) ----
+    match /inquiries/{inquiryId} {
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming()) &&
+        incoming().id == inquiryId &&
+        incoming().status == 'baru' &&
+        incoming().adminNotes == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(inquiryId) && isValidInquiry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // ---- LMS Students (PII Isolated) ----
+    match /belajar_students/{studentId} {
+      allow get: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(studentId) && isValidStudent(incoming()) &&
+        incoming().id == studentId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(studentId) &&
+            incoming().email == request.auth.token.email &&
+            incoming().authProvider == 'google' &&
+            incoming().isActive == true
+          )
+        );
+      allow update: if isValidId(studentId) && isValidStudent(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(studentId) &&
+            existing().isActive == true &&
+            incoming().email == existing().email &&
+            incoming().isActive == existing().isActive &&
+            incoming().authProvider == existing().authProvider &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'avatarUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // ---- LMS Courses, Chapters, Lessons ----
+    match /belajar_courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(courseId) && isValidBelajarCourse(incoming()) && incoming().id == courseId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(courseId) && isValidBelajarCourse(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /belajar_chapters/{chapterId} {
+      allow get: if isValidId(chapterId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(chapterId) && isValidBelajarChapter(incoming()) && incoming().id == chapterId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(chapterId) && isValidBelajarChapter(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(chapterId);
+    }
+
+    match /belajar_lessons/{lessonId} {
+      allow get: if isValidId(lessonId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(lessonId) && isValidBelajarLesson(incoming()) && incoming().id == lessonId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(lessonId) && isValidBelajarLesson(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    match /belajar_lesson_media/{lessonId} {
+      allow get: if isValidId(lessonId) && (
+        existing().isFreePreview == true ||
+        isAdmin() ||
+        hasActiveEnrollment(existing().courseId)
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(lessonId) && isValidBelajarLessonMedia(incoming()) && incoming().lessonId == lessonId && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(lessonId) && isValidBelajarLessonMedia(incoming()) && incoming().lessonId == existing().lessonId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    // ---- LMS Enrollments ({studentId}__{courseId}) ----
+    match /belajar_enrollments/{enrollmentId} {
+      allow get: if isValidCompositeId(enrollmentId) && (
+        isAdmin() ||
+        (resource == null && isVerified() && enrollmentId.matches('^' + request.auth.uid + '__.*')) ||
+        (resource != null && isOwner(existing().studentId))
+      );
+      allow list: if (isVerified() && resource.data.studentId == request.auth.uid) || isAdmin();
+      allow create: if isValidCompositeId(enrollmentId) && isValidEnrollment(incoming()) &&
+        incoming().id == enrollmentId &&
+        enrollmentId == incoming().studentId + '__' + incoming().courseId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/belajar_courses/$(incoming().courseId)) &&
+            incoming().priceSnapshot == get(/databases/$(database)/documents/belajar_courses/$(incoming().courseId)).data.price &&
+            incoming().adminNotes == '' &&
+            incoming().certificateCode == '' &&
+            incoming().completedAt == null && (
+              (incoming().priceSnapshot == 0 && incoming().accessStatus == 'aktif') ||
+              (incoming().priceSnapshot > 0 && incoming().accessStatus == 'menunggu_konfirmasi')
+            )
+          )
+        );
+      allow update: if isValidCompositeId(enrollmentId) && isValidEnrollment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().studentId == existing().studentId &&
+        incoming().courseId == existing().courseId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            existing().accessStatus == 'aktif' &&
+            incoming().accessStatus == existing().accessStatus &&
+            incoming().priceSnapshot == existing().priceSnapshot &&
+            incoming().adminNotes == existing().adminNotes &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastLessonId', 'certificateCode', 'completedAt', 'updatedAt']) &&
+            (existing().certificateCode == '' || incoming().certificateCode == existing().certificateCode)
+          )
+        );
+      allow delete: if isAdmin() && isValidCompositeId(enrollmentId);
+    }
+
+    // ---- LMS Lesson Progress & Notes ({studentId}__{lessonId}) ----
+    match /belajar_progress/{progressId} {
+      allow get: if isValidCompositeId(progressId) && (
+        isAdmin() ||
+        (resource == null && isVerified() && progressId.matches('^' + request.auth.uid + '__.*')) ||
+        (resource != null && isOwner(existing().studentId))
+      );
+      allow list: if (isVerified() && resource.data.studentId == request.auth.uid) || isAdmin();
+      allow create: if isValidCompositeId(progressId) && isValidProgress(incoming()) &&
+        incoming().id == progressId &&
+        progressId == incoming().studentId + '__' + incoming().lessonId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (isOwner(incoming().studentId) && isActiveStudent())
+        );
+      allow update: if isValidCompositeId(progressId) && isValidProgress(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().studentId == existing().studentId &&
+        incoming().courseId == existing().courseId &&
+        incoming().lessonId == existing().lessonId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isCompleted', 'note', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidCompositeId(progressId) && (isOwner(existing().studentId) || isAdmin());
+    }
+
+    // ---- LMS Discussions ----
+    match /belajar_discussions/{discussionId} {
+      allow get: if isValidId(discussionId);
+      allow list: if true;
+      allow create: if isValidId(discussionId) && isValidDiscussion(incoming()) &&
+        incoming().id == discussionId &&
+        incoming().createdAt == request.time && (
+          isAdmin() || (
+            isActiveStudent() &&
+            incoming().authorType == 'student' &&
+            incoming().studentId == request.auth.uid
+          )
+        );
+      allow update: if isAdmin() && isValidId(discussionId) && isValidDiscussion(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(discussionId) && (isAdmin() || (existing().studentId != null && isOwner(existing().studentId)));
+    }
+
+    // ---- Manual Transfer Payments ----
+    match /belajar_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isOwner(existing().studentId) || isAdmin());
+      allow list: if (isVerified() && resource.data.studentId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(paymentId) && isValidPayment(incoming()) &&
+        incoming().id == paymentId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            incoming().enrollmentId == incoming().studentId + '__' + incoming().courseId &&
+            exists(/databases/$(database)/documents/belajar_courses/$(incoming().courseId)) &&
+            incoming().amount == get(/databases/$(database)/documents/belajar_courses/$(incoming().courseId)).data.price &&
+            incoming().amount > 0 &&
+            incoming().status == 'menunggu_pembayaran' &&
+            incoming().hasProof == false &&
+            incoming().reviewedBy == null &&
+            incoming().reviewedAt == null &&
+            incoming().rejectionReason == ''
+          )
+        );
+      allow update: if isValidId(paymentId) && isValidPayment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().invoiceCode == existing().invoiceCode &&
+        incoming().enrollmentId == existing().enrollmentId &&
+        incoming().studentId == existing().studentId &&
+        incoming().courseId == existing().courseId &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            existing().status in ['menunggu_pembayaran', 'ditolak'] &&
+            incoming().status == 'menunggu_verifikasi' &&
+            incoming().hasProof == true &&
+            incoming().reviewedBy == existing().reviewedBy &&
+            incoming().reviewedAt == existing().reviewedAt &&
+            incoming().rejectionReason == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentMethod', 'senderName', 'senderBank', 'transferDate', 'notes',
+              'hasProof', 'proofMime', 'proofOriginalName', 'status', 'rejectionReason', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // ---- Private Payment Proof Payloads (No List!) ----
+    match /belajar_payment_proofs/{paymentId} {
+      allow get: if isValidId(paymentId) && (isOwner(existing().studentId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(paymentId) && isValidPaymentProof(incoming()) &&
+        incoming().paymentId == paymentId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/belajar_payments/$(paymentId)) &&
+            get(/databases/$(database)/documents/belajar_payments/$(paymentId)).data.studentId == request.auth.uid &&
+            get(/databases/$(database)/documents/belajar_payments/$(paymentId)).data.status in ['menunggu_pembayaran', 'ditolak']
+          )
+        );
+      allow update: if isValidId(paymentId) && isValidPaymentProof(incoming()) &&
+        incoming().paymentId == existing().paymentId &&
+        incoming().studentId == existing().studentId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/belajar_payments/$(paymentId)) &&
+            get(/databases/$(database)/documents/belajar_payments/$(paymentId)).data.studentId == request.auth.uid &&
+            get(/databases/$(database)/documents/belajar_payments/$(paymentId)).data.status in ['menunggu_pembayaran', 'ditolak'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['mime', 'originalName', 'dataUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+  }
+}

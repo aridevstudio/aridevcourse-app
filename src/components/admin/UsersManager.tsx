@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import {
   Check,
   Eye,
-  KeyRound,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -81,15 +81,13 @@ export function UsersManager({
   const [createName, setCreateName] = useState("");
   const [createEmail, setCreateEmail] = useState("");
   const [createPhone, setCreatePhone] = useState("");
-  const [createPassword, setCreatePassword] = useState("");
   const [creating, setCreating] = useState(false);
 
-  // Edit / reset password modal
+  // Edit profile modal
   const [editTarget, setEditTarget] = useState<AdminUserSummary | null>(null);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editActive, setEditActive] = useState(true);
-  const [editNewPassword, setEditNewPassword] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Detail modal
@@ -167,7 +165,6 @@ export function UsersManager({
         fullName: createName.trim(),
         email: createEmail.trim(),
         phone: createPhone.trim(),
-        password: createPassword,
         isActive: true,
       });
       notify("Pengguna baru berhasil ditambahkan.");
@@ -175,7 +172,6 @@ export function UsersManager({
       setCreateName("");
       setCreateEmail("");
       setCreatePhone("");
-      setCreatePassword("");
       await loadAll();
       onDataChange?.();
     } catch (err) {
@@ -190,7 +186,6 @@ export function UsersManager({
     setEditName(u.fullName);
     setEditPhone(u.phone);
     setEditActive(u.isActive);
-    setEditNewPassword("");
     setError(null);
   }
 
@@ -204,13 +199,8 @@ export function UsersManager({
         fullName: editName.trim(),
         phone: editPhone.trim(),
         isActive: editActive,
-        newPassword: editNewPassword || undefined,
       });
-      notify(
-        editNewPassword
-          ? `Profil & kata sandi ${editName.trim()} diperbarui (sesi lama direset).`
-          : `Data pengguna ${editName.trim()} berhasil diperbarui.`
-      );
+      notify(`Profil & status ${editName.trim()} berhasil diperbarui.`);
       setEditTarget(null);
       await loadAll();
       onDataChange?.();
@@ -298,7 +288,7 @@ export function UsersManager({
             Manajemen User
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Kelola akun siswa yang terdaftar via Google SSO maupun email, pantau akses kelas, riwayat pembayaran, status aktif, dan reset kata sandi.
+            Kelola akun siswa yang terdaftar via Google SSO, pantau akses kelas, riwayat pembayaran, dan status aktif.
           </p>
         </div>
         <button
@@ -412,7 +402,7 @@ export function UsersManager({
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
                     {users.length === 0
-                      ? "Belum ada pengguna terdaftar. Pengguna yang mendaftar melalui Google SSO atau Email akan muncul di sini."
+                      ? "Belum ada pengguna terdaftar. Pengguna yang mendaftar melalui Google SSO akan muncul di sini."
                       : "Tidak ada pengguna yang sesuai dengan pencarian atau filter."}
                   </td>
                 </tr>
@@ -495,7 +485,7 @@ export function UsersManager({
                           onClick={() => openEdit(u)}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                         >
-                          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Edit</span>
                         </button>
                         <button
@@ -552,7 +542,7 @@ export function UsersManager({
               <div>
                 <h2 className="text-base font-bold text-slate-900">Tambah User Baru</h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Buat akun siswa baru secara manual di SQLite.
+                  Buat profil siswa di Firestore. Siswa dapat langsung masuk menggunakan akun Google dengan email yang sama.
                 </p>
               </div>
               <button
@@ -603,19 +593,6 @@ export function UsersManager({
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Kata Sandi Awal (min. 8 karakter)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -638,14 +615,14 @@ export function UsersManager({
         </div>
       )}
 
-      {/* EDIT / RESET PASSWORD MODAL */}
+      {/* EDIT PROFILE MODAL */}
       {editTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
           onClick={() => setEditTarget(null)}
           role="dialog"
           aria-modal="true"
-          aria-label="Edit pengguna"
+          aria-label="Edit profil dan status pengguna"
         >
           <form
             onSubmit={handleEditSubmit}
@@ -654,7 +631,7 @@ export function UsersManager({
           >
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Edit User &amp; Reset Sandi</h2>
+                <h2 className="text-base font-bold text-slate-900">Edit Profil &amp; Status User</h2>
                 <p className="mt-0.5 text-xs text-slate-500">{editTarget.email}</p>
               </div>
               <button
@@ -692,26 +669,13 @@ export function UsersManager({
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Reset Kata Sandi Baru (Kosongkan jika tidak diubah)
-                </label>
-                <input
-                  type="password"
-                  minLength={8}
-                  value={editNewPassword}
-                  onChange={(e) => setEditNewPassword(e.target.value)}
-                  placeholder="Minimal 8 karakter"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                />
-              </div>
               <label className="flex items-center gap-2 pt-1 text-xs font-semibold text-slate-800">
                 <input
                   type="checkbox"
                   checked={editActive}
                   onChange={(e) => setEditActive(e.target.checked)}
                 />
-                <span>Akun Aktif (nonaktifkan untuk memblokir login &amp; mencabut sesi)</span>
+                <span>Akun Aktif (nonaktifkan untuk memblokir akses belajar)</span>
               </label>
             </div>
 

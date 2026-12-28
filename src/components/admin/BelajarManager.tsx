@@ -868,6 +868,9 @@ export function BelajarManager({ token }: { token: string }) {
                                   placeholder="URL Video YouTube / Vimeo / .mp4 (https://...)"
                                   className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                                 />
+                                <p className="text-[11px] text-slate-500">
+                                  Proteksi anti-share otomatis aktif di player (klik kanan, salin, unduh, &amp; tombol bagikan diblokir + watermark akun siswa). Untuk keamanan maksimal, setel YouTube ke <strong>Unlisted</strong> atau Vimeo ke <strong>Domain Restriction</strong> khusus domain website Anda.
+                                </p>
                                 <input
                                   type="text"
                                   value={l.summary}

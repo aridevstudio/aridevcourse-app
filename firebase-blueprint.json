@@ -1,0 +1,440 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator UID document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "label": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "label", "createdAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Public program or bootcamp catalog entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "categorySlug": { "type": "string", "maxLength": 100 },
+        "pathType": { "type": "string", "enum": ["hard-skills", "soft-skills"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "longDescription": { "type": "string", "maxLength": 10000 },
+        "thumbnail": { "type": "string", "maxLength": 500000 },
+        "visualAccent": { "type": "string", "maxLength": 40 },
+        "level": { "type": "string", "maxLength": 60 },
+        "levelLabelId": { "type": "string", "maxLength": 60 },
+        "duration": { "type": "string", "maxLength": 100 },
+        "format": { "type": "array" },
+        "price": { "type": "number" },
+        "learningOutcomes": { "type": "array" },
+        "skillsGained": { "type": "array" },
+        "curriculum": { "type": "array" },
+        "targetParticipants": { "type": "array" },
+        "prerequisites": { "type": "array" },
+        "faqs": { "type": "array" },
+        "instructorId": { "type": "string", "maxLength": 128 },
+        "isFeatured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "isSampleCurriculum": { "type": "boolean" },
+        "seo": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "category", "isPublished", "createdAt", "updatedAt"]
+    },
+    "DocumentationItem": {
+      "title": "DocumentationItem",
+      "description": "Gallery and activity documentation record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 200 },
+        "dateLabel": { "type": "string", "maxLength": 100 },
+        "caption": { "type": "string", "maxLength": 1000 },
+        "image": { "type": "string", "maxLength": 600000 },
+        "webSrc": { "type": "string", "maxLength": 600000 },
+        "orientation": { "type": "string", "enum": ["landscape", "portrait"] },
+        "objectPosition": { "type": "string", "maxLength": 60 },
+        "alt": { "type": "string", "maxLength": 300 },
+        "eventSlug": { "type": "string", "maxLength": 140 },
+        "isFeatured": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "image", "alt", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "EventItem": {
+      "title": "EventItem",
+      "description": "Public workshop, seminar, or event record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "longDescription": { "type": "string", "maxLength": 10000 },
+        "poster": { "type": "string", "maxLength": 600000 },
+        "posterWebSrc": { "type": "string", "maxLength": 600000 },
+        "posterFit": { "type": "string", "maxLength": 30 },
+        "posterPosition": { "type": "string", "maxLength": 60 },
+        "eventDate": { "type": "string", "maxLength": 60 },
+        "startTime": { "type": "string", "maxLength": 40 },
+        "endTime": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 200 },
+        "format": { "type": "string", "maxLength": 60 },
+        "registrationDeadline": { "type": "string", "maxLength": 60 },
+        "registrationUrl": { "type": "string", "maxLength": 500 },
+        "meetingUrl": { "type": "string", "maxLength": 500 },
+        "requirements": { "type": "array" },
+        "agenda": { "type": "array" },
+        "status": { "type": "string", "maxLength": 40 },
+        "speaker": { "type": "string", "maxLength": 200 },
+        "collaborators": { "type": "string", "maxLength": 300 },
+        "galleryPhotos": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "isSampleEvent": { "type": "boolean" },
+        "seo": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "eventDate", "status", "isPublished", "createdAt", "updatedAt"]
+    },
+    "Mentor": {
+      "title": "Mentor",
+      "description": "Public instructor/mentor profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "maxLength": 160 },
+        "industryBackground": { "type": "string", "maxLength": 300 },
+        "experienceLabel": { "type": "string", "maxLength": 100 },
+        "photo": { "type": "string", "maxLength": 600000 },
+        "photoPosition": { "type": "string", "maxLength": 60 },
+        "bio": { "type": "string", "maxLength": 4000 },
+        "experienceHighlights": { "type": "array" },
+        "credentialsTitle": { "type": "string", "maxLength": 200 },
+        "certifications": { "type": "array" },
+        "specialties": { "type": "array" },
+        "portfolioUrl": { "type": "string", "maxLength": 500 },
+        "isVerified": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "role", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Faq": {
+      "title": "Faq",
+      "description": "Frequently asked question displayed on the site.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "question": { "type": "string", "maxLength": 500 },
+        "answer": { "type": "string", "maxLength": 4000 },
+        "sortOrder": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "question", "answer", "sortOrder", "isPublished", "createdAt", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Public contact form message (PII — admin read only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "interest": { "type": "string", "maxLength": 200 },
+        "format": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["baru", "diproses", "selesai"] },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "email", "interest", "format", "message", "status", "createdAt", "updatedAt"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Public configuration document (company profile or manual payment instructions).",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 80 },
+        "data": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "data", "updatedAt"]
+    },
+    "BelajarStudent": {
+      "title": "BelajarStudent",
+      "description": "LMS student profile containing PII (owner or admin only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "avatarUrl": { "type": "string", "maxLength": 600 },
+        "authProvider": { "type": "string", "enum": ["google", "password", "both"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "email", "authProvider", "isActive", "createdAt", "updatedAt"]
+    },
+    "BelajarCourse": {
+      "title": "BelajarCourse",
+      "description": "Self-paced video LMS course catalog document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 6000 },
+        "category": { "type": "string", "maxLength": 100 },
+        "level": { "type": "string", "maxLength": 60 },
+        "thumbnail": { "type": "string", "maxLength": 600000 },
+        "trailerUrl": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "totalDurationLabel": { "type": "string", "maxLength": 80 },
+        "tools": { "type": "array" },
+        "outcomes": { "type": "array" },
+        "instructorId": { "type": "string", "maxLength": 128 },
+        "isFeatured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "price", "isPublished", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "BelajarChapter": {
+      "title": "BelajarChapter",
+      "description": "Curriculum chapter belonging to a video LMS course.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "title", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "BelajarLesson": {
+      "title": "BelajarLesson",
+      "description": "Public lesson syllabus metadata (video URL protected in belajar_lesson_media).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "chapterId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "durationLabel": { "type": "string", "maxLength": 40 },
+        "durationSeconds": { "type": "number" },
+        "isFreePreview": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chapterId", "courseId", "title", "isFreePreview", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "BelajarLessonMedia": {
+      "title": "BelajarLessonMedia",
+      "description": "Protected lesson video URL and downloadable resources.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "isFreePreview": { "type": "boolean" },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "resources": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "courseId", "isFreePreview", "videoUrl", "resources", "updatedAt"]
+    },
+    "BelajarEnrollment": {
+      "title": "BelajarEnrollment",
+      "description": "Student enrollment record keyed by {studentId}__{courseId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "priceSnapshot": { "type": "number" },
+        "accessStatus": { "type": "string", "enum": ["aktif", "menunggu_konfirmasi", "dibatalkan"] },
+        "lastLessonId": { "type": "string", "maxLength": 128 },
+        "certificateCode": { "type": "string", "maxLength": 80 },
+        "completedAt": { "type": "string", "maxLength": 60 },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "courseId", "priceSnapshot", "accessStatus", "createdAt", "updatedAt"]
+    },
+    "BelajarProgress": {
+      "title": "BelajarProgress",
+      "description": "Student per-lesson completion and private note keyed by {studentId}__{lessonId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "isCompleted": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 4000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "courseId", "lessonId", "isCompleted", "note", "updatedAt"]
+    },
+    "BelajarDiscussion": {
+      "title": "BelajarDiscussion",
+      "description": "Course lesson Q&A message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "authorType": { "type": "string", "enum": ["student", "mentor"] },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "lessonId", "authorType", "authorName", "body", "createdAt"]
+    },
+    "BelajarPayment": {
+      "title": "BelajarPayment",
+      "description": "Manual bank/QRIS transfer invoice record (proof blob isolated in belajar_payment_proofs).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "invoiceCode": { "type": "string", "maxLength": 60 },
+        "enrollmentId": { "type": "string", "maxLength": 260 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "senderName": { "type": "string", "maxLength": 160 },
+        "senderBank": { "type": "string", "maxLength": 100 },
+        "transferDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "hasProof": { "type": "boolean" },
+        "proofMime": { "type": "string", "maxLength": 80 },
+        "proofOriginalName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["menunggu_pembayaran", "menunggu_verifikasi", "disetujui", "ditolak"] },
+        "rejectionReason": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "reviewedAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "invoiceCode", "enrollmentId", "studentId", "courseId", "amount", "status", "hasProof", "createdAt", "updatedAt"]
+    },
+    "BelajarPaymentProof": {
+      "title": "BelajarPaymentProof",
+      "description": "Private payment transfer proof file payload (owner or admin get only; no list).",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "mime": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"] },
+        "originalName": { "type": "string", "maxLength": 200 },
+        "dataUrl": { "type": "string", "maxLength": 900000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paymentId", "studentId", "mime", "originalName", "dataUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Public program catalog."
+    },
+    "/documentation/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentationItem" },
+      "description": "Public activity documentation gallery."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventItem" },
+      "description": "Public events and workshops."
+    },
+    "/mentors/{mentorId}": {
+      "schema": { "$ref": "#/entities/Mentor" },
+      "description": "Public mentor profiles."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/Faq" },
+      "description": "Public homepage FAQs."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Contact form inquiries (public create, admin read/manage)."
+    },
+    "/site_settings/{settingKey}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Company profile and manual payment instructions."
+    },
+    "/belajar_students/{studentId}": {
+      "schema": { "$ref": "#/entities/BelajarStudent" },
+      "description": "LMS student PII profiles."
+    },
+    "/belajar_courses/{courseId}": {
+      "schema": { "$ref": "#/entities/BelajarCourse" },
+      "description": "Video LMS courses."
+    },
+    "/belajar_chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/BelajarChapter" },
+      "description": "Video LMS curriculum chapters."
+    },
+    "/belajar_lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/BelajarLesson" },
+      "description": "Video LMS lesson syllabus metadata."
+    },
+    "/belajar_lesson_media/{lessonId}": {
+      "schema": { "$ref": "#/entities/BelajarLessonMedia" },
+      "description": "Protected lesson video URLs and resources."
+    },
+    "/belajar_enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/BelajarEnrollment" },
+      "description": "Student course enrollments."
+    },
+    "/belajar_progress/{progressId}": {
+      "schema": { "$ref": "#/entities/BelajarProgress" },
+      "description": "Student lesson completion and private notes."
+    },
+    "/belajar_discussions/{discussionId}": {
+      "schema": { "$ref": "#/entities/BelajarDiscussion" },
+      "description": "Course lesson Q&A discussions."
+    },
+    "/belajar_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/BelajarPayment" },
+      "description": "Manual transfer payment invoices."
+    },
+    "/belajar_payment_proofs/{paymentId}": {
+      "schema": { "$ref": "#/entities/BelajarPaymentProof" },
+      "description": "Private payment proof files."
+    }
+  }
+}
