@@ -361,6 +361,24 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["paymentId", "studentId", "mime", "originalName", "dataUrl", "updatedAt"]
+    },
+    "BelajarReview": {
+      "title": "BelajarReview",
+      "description": "Verified graduate review and star rating keyed by {studentId}__{courseId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "studentAvatarUrl": { "type": "string", "maxLength": 600 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "studentId", "studentName", "rating", "comment", "isPublished", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -435,6 +453,10 @@
     "/belajar_payment_proofs/{paymentId}": {
       "schema": { "$ref": "#/entities/BelajarPaymentProof" },
       "description": "Private payment proof files."
+    },
+    "/belajar_reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/BelajarReview" },
+      "description": "Verified course graduate reviews and star ratings."
     }
   }
 }

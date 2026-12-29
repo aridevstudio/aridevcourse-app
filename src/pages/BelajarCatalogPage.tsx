@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, Play, Search } from "lucide-react";
+import { ArrowRight, BookOpen, Play, Search, Star } from "lucide-react";
 import { Link } from "react-router-dom";
+import { StarRatingDisplay } from "../components/belajar/CourseReviewModal";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import {
   fetchBelajarCourses,
+  fetchPublishedBelajarReviews,
   isSafeDisplayUrl,
+  type BelajarCourseReview,
   type BelajarCourseSummary,
 } from "../lib/belajarApi";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
@@ -58,6 +61,7 @@ export function BelajarCatalogPage() {
 
   const { student } = useBelajarAuth();
   const [courses, setCourses] = useState<BelajarCourseSummary[]>([]);
+  const [curatedReviews, setCuratedReviews] = useState<BelajarCourseReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("Semua");
@@ -69,10 +73,11 @@ export function BelajarCatalogPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetchBelajarCourses()
-      .then((res) => {
+    Promise.all([fetchBelajarCourses(), fetchPublishedBelajarReviews(6)])
+      .then(([res, revRes]) => {
         if (active) {
           setCourses(res.items);
+          setCuratedReviews(revRes.items);
           setError(null);
         }
       })
@@ -187,6 +192,18 @@ export function BelajarCatalogPage() {
                       <span>{featured.lessonCount} Video</span>
                       <span aria-hidden="true">·</span>
                       <span>{featured.totalDurationLabel}</span>
+                      {(featured.reviewCount ?? 0) > 0 && featured.averageRating && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-amber-300">
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+                            <span className="font-mono tabular-nums">
+                              {featured.averageRating.toFixed(1)}
+                            </span>
+                            <span>({featured.reviewCount})</span>
+                          </span>
+                        </>
+                      )}
                     </div>
                     <h2 className="mt-1.5 text-xl font-bold tracking-tight text-white">
                       {featured.title}
@@ -332,6 +349,17 @@ export function BelajarCatalogPage() {
                     <p className="mt-2 text-xs text-slate-500 tabular-nums">
                       {course.lessonCount} materi · {course.totalDurationLabel}
                     </p>
+                    {(course.reviewCount ?? 0) > 0 && course.averageRating && (
+                      <div className="mt-2 inline-flex items-center gap-1 text-xs">
+                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                        <span className="font-mono font-bold text-slate-900 tabular-nums">
+                          {course.averageRating.toFixed(1)}
+                        </span>
+                        <span className="text-slate-500 tabular-nums">
+                          ({course.reviewCount} ulasan)
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-3.5">
@@ -353,6 +381,77 @@ export function BelajarCatalogPage() {
                 </div>
               </Link>
             ))}
+          </div>
+        )}
+
+        {!loading && !error && curatedReviews.length > 0 && (
+          <div className="mt-16 border-t border-slate-200 pt-12">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold text-brand-700">
+                Testimoni Terkurasi
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                Ulasan Pilihan Lulusan Kelas
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Pengalaman nyata peserta yang telah menyelesaikan materi video dan dipilih admin untuk dipublikasikan.
+              </p>
+            </div>
+
+            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {curatedReviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <StarRatingDisplay rating={rev.rating} size="sm" />
+                      <span className="text-[11px] font-medium text-emerald-700">
+                        Lulusan Terverifikasi
+                      </span>
+                    </div>
+                    <p className="mt-3 line-clamp-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                      “{rev.comment}”
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {rev.studentAvatarUrl && isSafeDisplayUrl(rev.studentAvatarUrl) ? (
+                        <img
+                          src={rev.studentAvatarUrl}
+                          alt={rev.studentName}
+                          referrerPolicy="no-referrer"
+                          className="h-8 w-8 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">
+                          {rev.studentName.slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-slate-900">
+                          {rev.studentName}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {rev.courseTitle || "Kelas Video"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {rev.courseSlug && (
+                      <Link
+                        to={`/belajar/${rev.courseSlug}`}
+                        className="shrink-0 text-[11px] font-semibold text-brand-700 hover:underline"
+                      >
+                        Lihat Kelas
+                      </Link>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         )}
       </section>

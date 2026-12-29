@@ -359,6 +359,21 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidBelajarReview(data) {
+      return data.keys().hasAll(['id', 'courseId', 'studentId', 'studentName', 'studentAvatarUrl', 'rating', 'comment', 'isPublished', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'courseId', 'studentId', 'studentName', 'studentAvatarUrl', 'rating', 'comment', 'isPublished', 'createdAt', 'updatedAt']) &&
+        isValidCompositeId(data.id) &&
+        isValidId(data.courseId) &&
+        isValidId(data.studentId) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 160 &&
+        data.studentAvatarUrl is string && data.studentAvatarUrl.size() <= 600 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 2000 &&
+        data.isPublished is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ---- Connectivity probe ----
     match /test/connection {
       allow get: if true;
@@ -707,6 +722,47 @@ service cloud.firestore {
           )
         );
       allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // ---- Verified Course Graduate Reviews ({studentId}__{courseId}) ----
+    match /belajar_reviews/{reviewId} {
+      allow get: if isValidCompositeId(reviewId) && (
+        isAdmin() ||
+        (resource == null && isVerified() && reviewId.matches('^' + request.auth.uid + '__.*')) ||
+        (resource != null && (existing().isPublished == true || isOwner(existing().studentId)))
+      );
+      allow list: if resource.data.isPublished == true || (isVerified() && resource.data.studentId == request.auth.uid) || isAdmin();
+      allow create: if isValidCompositeId(reviewId) && isValidBelajarReview(incoming()) &&
+        incoming().id == reviewId &&
+        reviewId == incoming().studentId + '__' + incoming().courseId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            incoming().isPublished == false &&
+            exists(/databases/$(database)/documents/belajar_enrollments/$(reviewId)) &&
+            get(/databases/$(database)/documents/belajar_enrollments/$(reviewId)).data.accessStatus == 'aktif' &&
+            (
+              get(/databases/$(database)/documents/belajar_enrollments/$(reviewId)).data.completedAt != null ||
+              get(/databases/$(database)/documents/belajar_enrollments/$(reviewId)).data.certificateCode != ''
+            )
+          )
+        );
+      allow update: if isValidCompositeId(reviewId) && isValidBelajarReview(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().studentId == existing().studentId &&
+        incoming().courseId == existing().courseId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            incoming().isPublished == existing().isPublished &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'studentName', 'studentAvatarUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidCompositeId(reviewId) && (isAdmin() || isOwner(existing().studentId));
     }
   }
 }

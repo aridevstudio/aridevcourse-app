@@ -11,17 +11,24 @@ import {
   Lock,
   MessageCircle,
   Play,
+  Star,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
+import {
+  CourseReviewForm,
+  StarRatingDisplay,
+} from "../components/belajar/CourseReviewModal";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import {
   enrollBelajarCourse,
   fetchBelajarCourseBySlug,
+  fetchBelajarCourseReviews,
   isSafeDisplayUrl,
   parseSafeVideoEmbed,
   type BelajarCourseDetail,
+  type BelajarCourseReview,
 } from "../lib/belajarApi";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import { formatRupiah } from "../lib/utils";
@@ -40,6 +47,14 @@ export function BelajarDetailPage() {
   const [enrolling, setEnrolling] = useState(false);
   const [enrollMessage, setEnrollMessage] = useState<string | null>(null);
   const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<BelajarCourseReview[]>([]);
+  const [reviewStats, setReviewStats] = useState<{ average: number; total: number }>({
+    average: 0,
+    total: 0,
+  });
+  const [myReview, setMyReview] = useState<BelajarCourseReview | null>(null);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
 
   usePageSeo({
     title: course ? `${course.title} | Belajar Mandiri` : "Detail Kelas Video",
@@ -55,6 +70,20 @@ export function BelajarDetailPage() {
     ]),
   });
 
+  const loadReviews = useCallback(async (courseId: string) => {
+    try {
+      const rev = await fetchBelajarCourseReviews(courseId);
+      setReviews(rev.items);
+      setReviewStats({
+        average: rev.averageRating,
+        total: rev.totalCount,
+      });
+      setMyReview(rev.myReview);
+    } catch {
+      // Keep non-blocking
+    }
+  }, []);
+
   const loadCourse = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -64,12 +93,13 @@ export function BelajarDetailPage() {
       setOpenChapterIds((prev) =>
         prev.length > 0 ? prev : res.item.chapters.map((c) => c.id)
       );
+      void loadReviews(res.item.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kelas tidak ditemukan.");
     } finally {
       setLoading(false);
     }
-  }, [slug, token]);
+  }, [slug, token, loadReviews]);
 
   useEffect(() => {
     void loadCourse();
@@ -134,6 +164,10 @@ export function BelajarDetailPage() {
   const waDigits = (settings.whatsappNumber || "6282321632097").replace(/\D/g, "");
   const isEnrolledActive = course.enrollment?.accessStatus === "aktif";
   const isPending = course.enrollment?.accessStatus === "menunggu_konfirmasi";
+  const isCompletedGraduate =
+    isEnrolledActive &&
+    (course.progressPercent === 100 ||
+      Boolean(course.enrollment?.completedAt || course.enrollment?.certificateCode));
 
   return (
     <div className="bg-slate-50 pb-16">
@@ -180,6 +214,18 @@ export function BelajarDetailPage() {
                   <BookOpen className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                   {course.previewCount} Video Preview Gratis
                 </span>
+                {reviewStats.total > 0 && (
+                  <a
+                    href="#ulasan-kelas"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-semibold text-amber-300 hover:bg-white/15"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                    <span className="font-mono tabular-nums">
+                      {reviewStats.average.toFixed(1)}
+                    </span>
+                    <span className="text-slate-200">({reviewStats.total} ulasan)</span>
+                  </a>
+                )}
               </div>
             </div>
 
@@ -379,6 +425,180 @@ export function BelajarDetailPage() {
               </div>
             </section>
           )}
+
+          {/* Course Graduate Reviews */}
+          <section
+            id="ulasan-kelas"
+            className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Ulasan Lulusan Terpilih
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Ulasan terverifikasi dari lulusan kelas yang telah dikurasi dan dipublikasikan oleh admin.
+                </p>
+              </div>
+              {isCompletedGraduate && token && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {myReview && (
+                    <span
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                        myReview.isPublished
+                          ? "bg-emerald-50 text-emerald-800"
+                          : "bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      {myReview.isPublished
+                        ? "Ulasan Anda: Publik"
+                        : "Ulasan Anda: Menunggu Kurasi Admin"}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowReviewForm((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
+                    <span>
+                      {showReviewForm
+                        ? "Tutup Form"
+                        : myReview
+                        ? "Ubah Ulasan Saya"
+                        : "Tulis Ulasan"}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {reviewFeedback && (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{reviewFeedback}</span>
+              </div>
+            )}
+
+            {showReviewForm && isCompletedGraduate && token && (
+              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+                <CourseReviewForm
+                  token={token}
+                  courseId={course.id}
+                  courseTitle={course.title}
+                  existingReview={myReview}
+                  onSaved={(saved, message) => {
+                    setMyReview(saved);
+                    setShowReviewForm(false);
+                    setReviewFeedback(message);
+                    setTimeout(() => setReviewFeedback(null), 4000);
+                    void loadReviews(course.id);
+                  }}
+                  onDeleted={() => {
+                    setMyReview(null);
+                    setShowReviewForm(false);
+                    setReviewFeedback("Ulasan Anda telah dihapus.");
+                    setTimeout(() => setReviewFeedback(null), 4000);
+                    void loadReviews(course.id);
+                  }}
+                  onCancel={() => setShowReviewForm(false)}
+                />
+              </div>
+            )}
+
+            {reviewStats.total > 0 && (
+              <div className="mt-5 grid gap-5 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-12 sm:items-center">
+                <div className="text-center sm:col-span-4 sm:border-r sm:border-slate-200 sm:pr-4">
+                  <p className="font-mono text-4xl font-extrabold text-slate-900 tabular-nums">
+                    {reviewStats.average.toFixed(1)}
+                  </p>
+                  <div className="mt-1.5 flex justify-center">
+                    <StarRatingDisplay rating={reviewStats.average} size="md" />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                    Dari {reviewStats.total} ulasan lulusan
+                  </p>
+                </div>
+                <div className="space-y-1.5 sm:col-span-8">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = reviews.filter((r) => r.rating === star).length;
+                    const pct = reviewStats.total > 0 ? Math.round((count / reviewStats.total) * 100) : 0;
+                    return (
+                      <div key={star} className="flex items-center gap-2.5 text-xs">
+                        <span className="w-8 shrink-0 font-mono font-semibold text-slate-700 tabular-nums">
+                          {star}★
+                        </span>
+                        <progress
+                          value={pct}
+                          max={100}
+                          aria-label={`${star} bintang: ${pct}%`}
+                          className="h-2 flex-1 overflow-hidden rounded-full [&::-moz-progress-bar]:bg-amber-400 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-amber-400"
+                        />
+                        <span className="w-9 shrink-0 text-right font-mono text-[11px] text-slate-500 tabular-nums">
+                          {count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {reviews.length === 0 ? (
+              <div className="mt-5 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                Belum ada ulasan lulusan untuk kelas ini. Selesaikan 100% materi untuk menjadi yang pertama mengulas!
+              </div>
+            ) : (
+              <ul className="mt-5 space-y-3">
+                {reviews.map((rev) => (
+                  <li
+                    key={rev.id}
+                    className="rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        {rev.studentAvatarUrl && isSafeDisplayUrl(rev.studentAvatarUrl) ? (
+                          <img
+                            src={rev.studentAvatarUrl}
+                            alt={rev.studentName}
+                            referrerPolicy="no-referrer"
+                            className="h-9 w-9 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">
+                            {rev.studentName.slice(0, 1).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            {rev.studentName}
+                          </p>
+                          <div className="mt-0.5 flex items-center gap-2">
+                            <StarRatingDisplay rating={rev.rating} size="xs" />
+                            <span className="text-[11px] font-medium text-emerald-700">
+                              Lulusan Terverifikasi
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      {rev.updatedAt && (
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(rev.updatedAt).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                      {rev.comment}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
 
         {/* Sticky Sidebar CTA */}

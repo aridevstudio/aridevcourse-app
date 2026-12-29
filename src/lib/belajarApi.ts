@@ -84,6 +84,8 @@ export interface BelajarCourseSummary {
   lessonCount: number;
   previewCount: number;
   studentCount: number;
+  averageRating?: number;
+  reviewCount?: number;
 }
 
 export interface BelajarEnrollmentInfo {
@@ -183,6 +185,28 @@ export interface BelajarMyEnrollmentItem {
   latestInvoiceCode?: string;
   latestPaymentStatus?: string;
   latestRejectionReason?: string;
+  myReview?: {
+    id: string;
+    rating: number;
+    comment: string;
+    isPublished: boolean;
+    updatedAt: string;
+  } | null;
+}
+
+export interface BelajarCourseReview {
+  id: string;
+  courseId: string;
+  courseTitle?: string;
+  courseSlug?: string;
+  studentId: string;
+  studentName: string;
+  studentAvatarUrl: string;
+  rating: number;
+  comment: string;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface BelajarDiscussionItem {
@@ -447,12 +471,29 @@ function seedCoursesAsSummary(): BelajarCourseSummary[] {
 // Public Catalog
 export async function fetchBelajarCourses(): Promise<{ items: BelajarCourseSummary[] }> {
   try {
-    const [coursesSnap, chaptersSnap, lessonsSnap, mentors] = await Promise.all([
+    const [coursesSnap, chaptersSnap, lessonsSnap, mentors, reviewsSnap] = await Promise.all([
       getDocs(query(collection(db, "belajar_courses"), where("isPublished", "==", true), limit(100))),
       getDocs(query(collection(db, "belajar_chapters"), limit(300))),
       getDocs(query(collection(db, "belajar_lessons"), limit(500))),
       getMentorMap(),
+      getDocs(query(collection(db, "belajar_reviews"), where("isPublished", "==", true), limit(500))).catch(
+        () => null
+      ),
     ]);
+
+    const ratingSums = new Map<string, number>();
+    const ratingCounts = new Map<string, number>();
+    if (reviewsSnap) {
+      for (const rd of reviewsSnap.docs) {
+        const r = rd.data();
+        const cid = String(r.courseId ?? "");
+        const val = Number(r.rating ?? 0);
+        if (cid && val >= 1 && val <= 5) {
+          ratingSums.set(cid, (ratingSums.get(cid) ?? 0) + val);
+          ratingCounts.set(cid, (ratingCounts.get(cid) ?? 0) + 1);
+        }
+      }
+    }
 
     if (coursesSnap.empty) {
       return { items: seedCoursesAsSummary() };
@@ -480,6 +521,8 @@ export async function fetchBelajarCourses(): Promise<{ items: BelajarCourseSumma
         const data = d.data() as Record<string, unknown>;
         const instructorId = String(data.instructorId ?? "");
         const mentor = mentors.get(instructorId) ?? INSTRUCTORS[0];
+        const revCount = ratingCounts.get(d.id) ?? 0;
+        const avgRating = revCount > 0 ? Math.round(((ratingSums.get(d.id) ?? 0) / revCount) * 10) / 10 : 0;
         return {
           id: d.id,
           slug: String(data.slug ?? d.id),
@@ -505,6 +548,8 @@ export async function fetchBelajarCourses(): Promise<{ items: BelajarCourseSumma
           lessonCount: lessonCounts.get(d.id) ?? 0,
           previewCount: previewCounts.get(d.id) ?? 0,
           studentCount: 0,
+          averageRating: avgRating,
+          reviewCount: revCount,
         };
       })
       .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -1169,14 +1214,38 @@ export async function fetchMyBelajarEnrollments(
 ): Promise<{ items: BelajarMyEnrollmentItem[] }> {
   const uid = requireSignedInUid();
   try {
-    const [enrSnap, coursesSnap, lessonsSnap, progSnap, paySnap, mentors] = await Promise.all([
-      getDocs(query(collection(db, "belajar_enrollments"), where("studentId", "==", uid), limit(100))),
-      getDocs(query(collection(db, "belajar_courses"), where("isPublished", "==", true), limit(100))),
-      getDocs(query(collection(db, "belajar_lessons"), limit(500))),
-      getDocs(query(collection(db, "belajar_progress"), where("studentId", "==", uid), limit(500))),
-      getDocs(query(collection(db, "belajar_payments"), where("studentId", "==", uid), limit(100))),
-      getMentorMap(),
-    ]);
+    const [enrSnap, coursesSnap, lessonsSnap, progSnap, paySnap, reviewsSnap, mentors] =
+      await Promise.all([
+        getDocs(query(collection(db, "belajar_enrollments"), where("studentId", "==", uid), limit(100))),
+        getDocs(query(collection(db, "belajar_courses"), where("isPublished", "==", true), limit(100))),
+        getDocs(query(collection(db, "belajar_lessons"), limit(500))),
+        getDocs(query(collection(db, "belajar_progress"), where("studentId", "==", uid), limit(500))),
+        getDocs(query(collection(db, "belajar_payments"), where("studentId", "==", uid), limit(100))),
+        getDocs(query(collection(db, "belajar_reviews"), where("studentId", "==", uid), limit(100))).catch(
+          () => null
+        ),
+        getMentorMap(),
+      ]);
+
+    const myReviewMap = new Map<
+      string,
+      { id: string; rating: number; comment: string; isPublished: boolean; updatedAt: string }
+    >();
+    if (reviewsSnap) {
+      for (const rd of reviewsSnap.docs) {
+        const r = rd.data() as Record<string, unknown>;
+        const cid = String(r.courseId ?? "");
+        if (cid) {
+          myReviewMap.set(cid, {
+            id: rd.id,
+            rating: Number(r.rating ?? 5),
+            comment: String(r.comment ?? ""),
+            isPublished: r.isPublished === true,
+            updatedAt: toIsoString(r.updatedAt),
+          });
+        }
+      }
+    }
 
     const courseMap = new Map<string, Record<string, unknown>>();
     for (const c of coursesSnap.docs) courseMap.set(c.id, c.data() as Record<string, unknown>);
@@ -1245,6 +1314,7 @@ export async function fetchMyBelajarEnrollments(
           latestInvoiceCode: pay ? String(pay.invoiceCode ?? "") : undefined,
           latestPaymentStatus: pay ? String(pay.status ?? "") : undefined,
           latestRejectionReason: pay ? String(pay.rejectionReason ?? "") : undefined,
+          myReview: myReviewMap.get(cid) ?? null,
         };
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -2343,14 +2413,16 @@ export async function grantAdminUserCourseAccess(
 
 export async function deleteAdminUser(_token: string, userId: string): Promise<{ ok: boolean }> {
   try {
-    const [enrSnap, progSnap, paySnap] = await Promise.all([
+    const [enrSnap, progSnap, paySnap, revSnap] = await Promise.all([
       getDocs(query(collection(db, "belajar_enrollments"), where("studentId", "==", userId), limit(100))),
       getDocs(query(collection(db, "belajar_progress"), where("studentId", "==", userId), limit(300))),
       getDocs(query(collection(db, "belajar_payments"), where("studentId", "==", userId), limit(100))),
+      getDocs(query(collection(db, "belajar_reviews"), where("studentId", "==", userId), limit(100))),
     ]);
     const batch = writeBatch(db);
     for (const e of enrSnap.docs) batch.delete(e.ref);
     for (const p of progSnap.docs) batch.delete(p.ref);
+    for (const r of revSnap.docs) batch.delete(r.ref);
     for (const pay of paySnap.docs) {
       batch.delete(pay.ref);
       batch.delete(doc(db, "belajar_payment_proofs", pay.id));
@@ -2360,5 +2432,287 @@ export async function deleteAdminUser(_token: string, userId: string): Promise<{
     return { ok: true };
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `belajar_students/${userId}`);
+  }
+}
+
+// Verified Graduate Course Reviews
+function reviewDocId(studentId: string, courseId: string): string {
+  return `${studentId}__${courseId}`;
+}
+
+function serializeCourseReview(
+  id: string,
+  d: Record<string, unknown>,
+  courseMap?: Map<string, Record<string, unknown>>
+): BelajarCourseReview {
+  const cid = String(d.courseId ?? "");
+  const course = courseMap?.get(cid);
+  return {
+    id,
+    courseId: cid,
+    courseTitle: course ? String(course.title ?? "Kelas Video") : undefined,
+    courseSlug: course ? String(course.slug ?? "") : undefined,
+    studentId: String(d.studentId ?? ""),
+    studentName: String(d.studentName ?? "Lulusan Kelas"),
+    studentAvatarUrl: String(d.studentAvatarUrl ?? ""),
+    rating: Math.min(5, Math.max(1, Math.round(Number(d.rating ?? 5)))),
+    comment: String(d.comment ?? ""),
+    isPublished: d.isPublished === true,
+    createdAt: toIsoString(d.createdAt),
+    updatedAt: toIsoString(d.updatedAt),
+  };
+}
+
+export async function fetchPublishedBelajarReviews(
+  maxCount = 6
+): Promise<{ items: BelajarCourseReview[] }> {
+  try {
+    const [revSnap, coursesSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, "belajar_reviews"),
+          where("isPublished", "==", true),
+          limit(100)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, "belajar_courses"),
+          where("isPublished", "==", true),
+          limit(100)
+        )
+      ),
+    ]);
+    const courseMap = new Map<string, Record<string, unknown>>();
+    for (const c of coursesSnap.docs) {
+      courseMap.set(c.id, c.data() as Record<string, unknown>);
+    }
+    const items = revSnap.docs
+      .map((d) => serializeCourseReview(d.id, d.data() as Record<string, unknown>, courseMap))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, maxCount);
+    return { items };
+  } catch {
+    return { items: [] };
+  }
+}
+
+export async function fetchBelajarCourseReviews(
+  courseId: string
+): Promise<{
+  items: BelajarCourseReview[];
+  averageRating: number;
+  totalCount: number;
+  myReview: BelajarCourseReview | null;
+}> {
+  try {
+    const uid = auth.currentUser?.uid ?? null;
+    const [pubSnap, mySnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, "belajar_reviews"),
+          where("courseId", "==", courseId),
+          where("isPublished", "==", true),
+          limit(200)
+        )
+      ),
+      uid ? getDoc(doc(db, "belajar_reviews", reviewDocId(uid, courseId))).catch(() => null) : Promise.resolve(null),
+    ]);
+
+    const items = pubSnap.docs
+      .map((d) => serializeCourseReview(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    const totalCount = items.length;
+    const averageRating =
+      totalCount > 0
+        ? Math.round((items.reduce((acc, r) => acc + r.rating, 0) / totalCount) * 10) / 10
+        : 0;
+
+    const myReview =
+      mySnap && mySnap.exists()
+        ? serializeCourseReview(mySnap.id, mySnap.data() as Record<string, unknown>)
+        : uid
+        ? items.find((r) => r.studentId === uid) ?? null
+        : null;
+
+    return { items, averageRating, totalCount, myReview };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `belajar_reviews/${courseId}`);
+  }
+}
+
+export async function submitCourseReview(
+  _token: string,
+  courseId: string,
+  payload: { rating: number; comment: string }
+): Promise<{ item: BelajarCourseReview; message: string }> {
+  const uid = requireSignedInUid();
+  const rating = Math.min(5, Math.max(1, Math.round(Number(payload.rating))));
+  const comment = payload.comment.trim().slice(0, 2000);
+  if (comment.length < 10) {
+    throw new ApiError("Tuliskan ulasan minimal 10 karakter agar bermanfaat bagi peserta lain.", 400);
+  }
+
+  const rid = reviewDocId(uid, courseId);
+  const revRef = doc(db, "belajar_reviews", rid);
+
+  try {
+    const [existingRev, enrSnap, studentSnap] = await Promise.all([
+      getDoc(revRef),
+      getDoc(doc(db, "belajar_enrollments", enrollmentDocId(uid, courseId))),
+      getDoc(doc(db, "belajar_students", uid)),
+    ]);
+
+    const studentName = (
+      (studentSnap.exists() ? String(studentSnap.data()?.fullName ?? "") : "") ||
+      auth.currentUser?.displayName ||
+      "Peserta ARIDEV"
+    )
+      .trim()
+      .slice(0, 160);
+    const studentAvatarUrl = (
+      (studentSnap.exists() ? String(studentSnap.data()?.avatarUrl ?? "") : "") ||
+      auth.currentUser?.photoURL ||
+      ""
+    )
+      .trim()
+      .slice(0, 600);
+
+    if (existingRev.exists()) {
+      await updateDoc(revRef, {
+        rating,
+        comment,
+        studentName: studentName.length >= 2 ? studentName : "Peserta ARIDEV",
+        studentAvatarUrl,
+        updatedAt: serverTimestamp(),
+      });
+      const prev = existingRev.data() as Record<string, unknown>;
+      const isPub = prev.isPublished === true;
+      return {
+        item: {
+          id: rid,
+          courseId,
+          studentId: uid,
+          studentName,
+          studentAvatarUrl,
+          rating,
+          comment,
+          isPublished: isPub,
+          createdAt: toIsoString(prev.createdAt),
+          updatedAt: new Date().toISOString(),
+        },
+        message: isPub
+          ? "Ulasan Anda berhasil diperbarui."
+          : "Ulasan Anda diperbarui dan menunggu publikasi admin.",
+      };
+    }
+
+    if (!enrSnap.exists() || enrSnap.data()?.accessStatus !== "aktif") {
+      throw new ApiError("Anda belum terdaftar aktif di kelas ini.", 403);
+    }
+    const enrData = enrSnap.data();
+    if (!enrData?.completedAt && !enrData?.certificateCode) {
+      throw new ApiError(
+        "Selesaikan 100% materi video terlebih dahulu untuk memberikan ulasan kelas.",
+        403
+      );
+    }
+
+    await setDoc(revRef, {
+      id: rid,
+      courseId,
+      studentId: uid,
+      studentName: studentName.length >= 2 ? studentName : "Peserta ARIDEV",
+      studentAvatarUrl,
+      rating,
+      comment,
+      isPublished: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const now = new Date().toISOString();
+    return {
+      item: {
+        id: rid,
+        courseId,
+        studentId: uid,
+        studentName,
+        studentAvatarUrl,
+        rating,
+        comment,
+        isPublished: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      message: "Terima kasih! Ulasan Anda berhasil dikirim dan menunggu kurasi admin untuk dipublikasikan.",
+    };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    handleFirestoreError(error, OperationType.WRITE, `belajar_reviews/${rid}`);
+  }
+}
+
+export async function deleteMyCourseReview(
+  _token: string,
+  courseId: string
+): Promise<{ ok: boolean }> {
+  const uid = requireSignedInUid();
+  const rid = reviewDocId(uid, courseId);
+  try {
+    await deleteDoc(doc(db, "belajar_reviews", rid));
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `belajar_reviews/${rid}`);
+  }
+}
+
+export async function fetchAdminBelajarReviews(
+  _token: string
+): Promise<{ items: BelajarCourseReview[] }> {
+  try {
+    const [revSnap, coursesSnap] = await Promise.all([
+      getDocs(query(collection(db, "belajar_reviews"), limit(300))),
+      getDocs(query(collection(db, "belajar_courses"), limit(100))),
+    ]);
+    const courseMap = new Map<string, Record<string, unknown>>();
+    for (const c of coursesSnap.docs) {
+      courseMap.set(c.id, c.data() as Record<string, unknown>);
+    }
+    const items = revSnap.docs
+      .map((d) => serializeCourseReview(d.id, d.data() as Record<string, unknown>, courseMap))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { items };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, "belajar_reviews");
+  }
+}
+
+export async function toggleAdminBelajarReviewVisibility(
+  _token: string,
+  reviewId: string,
+  isPublished: boolean
+): Promise<{ ok: boolean }> {
+  try {
+    await updateDoc(doc(db, "belajar_reviews", reviewId), {
+      isPublished,
+      updatedAt: serverTimestamp(),
+    });
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `belajar_reviews/${reviewId}`);
+  }
+}
+
+export async function deleteAdminBelajarReview(
+  _token: string,
+  reviewId: string
+): Promise<{ ok: boolean }> {
+  try {
+    await deleteDoc(doc(db, "belajar_reviews", reviewId));
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `belajar_reviews/${reviewId}`);
   }
 }

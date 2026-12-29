@@ -38,6 +38,7 @@ export type BackupCollectionName =
   | "belajar_enrollments"
   | "belajar_progress"
   | "belajar_discussions"
+  | "belajar_reviews"
   | "belajar_payments"
   | "belajar_payment_proofs";
 
@@ -135,6 +136,14 @@ export const BACKUP_COLLECTIONS: BackupCollectionMeta[] = [
     group: "LMS Kelas Video",
     idField: "id",
     description: "Komentar tanya jawab siswa dan mentor.",
+  },
+  {
+    name: "belajar_reviews",
+    label: "LMS: Ulasan Lulusan",
+    group: "Pengguna & Transaksi",
+    idField: "id",
+    compositeId: true,
+    description: "Rating bintang dan testimoni siswa setelah menyelesaikan kelas.",
   },
   {
     name: "belajar_students",
@@ -903,6 +912,33 @@ function normalizeDocForWrite(
           createdAt: serverTimestamp(),
         },
       };
+    }
+
+    case "belajar_reviews": {
+      const studentId = isExisting
+        ? String(existingData?.studentId ?? cleaned.studentId ?? "")
+        : String(cleaned.studentId ?? "");
+      const courseId = isExisting
+        ? String(existingData?.courseId ?? cleaned.courseId ?? "")
+        : String(cleaned.courseId ?? "");
+      const ratingRaw = Math.round(Number(cleaned.rating ?? 5));
+      const rating = Math.min(5, Math.max(1, Number.isFinite(ratingRaw) ? ratingRaw : 5));
+      const commentRaw = String(cleaned.comment ?? "").trim();
+      const comment = (commentRaw.length >= 10 ? commentRaw : "Kelas sangat bermanfaat.").slice(0, 2000);
+      const studentNameRaw = String(cleaned.studentName ?? "").trim();
+      const data: Record<string, unknown> = {
+        id: docId,
+        courseId: courseId.slice(0, 128),
+        studentId: studentId.slice(0, 128),
+        studentName: (studentNameRaw.length >= 2 ? studentNameRaw : "Peserta ARIDEV").slice(0, 160),
+        studentAvatarUrl: String(cleaned.studentAvatarUrl ?? "").slice(0, 600),
+        rating,
+        comment,
+        isPublished: cleaned.isPublished === true,
+      };
+      return isExisting
+        ? { kind: "update", data: applyUpdateTimestamps(data) }
+        : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
     }
 
     case "belajar_payments": {

@@ -14,12 +14,17 @@ import {
   Play,
   Receipt,
   Save,
+  Star,
   User,
   X,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
 import { CertificatePreviewModal } from "../components/belajar/CertificatePreviewModal";
+import {
+  CourseReviewModal,
+  StarRatingDisplay,
+} from "../components/belajar/CourseReviewModal";
 import { ProofPreviewModal } from "../components/belajar/ProofPreviewModal";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import {
@@ -89,6 +94,7 @@ export function BelajarDashboardPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const [selectedCert, setSelectedCert] = useState<BelajarMyEnrollmentItem | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<BelajarMyEnrollmentItem | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Proof upload modal
@@ -508,19 +514,40 @@ export function BelajarDashboardPage() {
                               </h3>
 
                               {item.accessStatus === "aktif" ? (
-                                <div className="mt-4">
-                                  <div className="flex justify-between text-xs text-slate-600 tabular-nums">
-                                    <span>
-                                      {item.completedLessons} / {item.totalLessons} materi
-                                    </span>
-                                    <span className="font-semibold">{item.progressPercent}%</span>
+                                <div className="mt-4 space-y-2.5">
+                                  <div>
+                                    <div className="flex justify-between text-xs text-slate-600 tabular-nums">
+                                      <span>
+                                        {item.completedLessons} / {item.totalLessons} materi
+                                      </span>
+                                      <span className="font-semibold">{item.progressPercent}%</span>
+                                    </div>
+                                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                                      <div
+                                        className="h-full rounded-full bg-brand-700"
+                                        style={{ width: `${item.progressPercent}%` }}
+                                      />
+                                    </div>
                                   </div>
-                                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                                    <div
-                                      className="h-full rounded-full bg-brand-700"
-                                      style={{ width: `${item.progressPercent}%` }}
-                                    />
-                                  </div>
+                                  {item.myReview && (
+                                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[11px]">
+                                      <span className="font-semibold text-amber-900">
+                                        Ulasan Anda ·{" "}
+                                        <span
+                                          className={
+                                            item.myReview.isPublished
+                                              ? "text-emerald-700"
+                                              : "text-amber-700"
+                                          }
+                                        >
+                                          {item.myReview.isPublished
+                                            ? "Publik"
+                                            : "Menunggu Kurasi"}
+                                        </span>
+                                      </span>
+                                      <StarRatingDisplay rating={item.myReview.rating} size="xs" />
+                                    </div>
+                                  )}
                                 </div>
                               ) : isRejected && item.latestRejectionReason ? (
                                 <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
@@ -560,6 +587,22 @@ export function BelajarDashboardPage() {
                                         className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-100"
                                       >
                                         Sertifikat
+                                      </button>
+                                    )}
+                                    {(item.progressPercent === 100 ||
+                                      Boolean(item.completedAt || item.certificateCode)) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setReviewTarget(item)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                                      >
+                                        <Star
+                                          className="h-3.5 w-3.5 fill-amber-400 text-amber-500"
+                                          aria-hidden="true"
+                                        />
+                                        <span>
+                                          {item.myReview ? "Ubah Ulasan" : "Beri Ulasan"}
+                                        </span>
                                       </button>
                                     )}
                                     <Link
@@ -1096,7 +1139,35 @@ export function BelajarDashboardPage() {
             certificateCode: selectedCert.certificateCode,
             completedAt: selectedCert.completedAt ?? undefined,
           }}
+          hasReviewed={Boolean(selectedCert.myReview)}
+          onOpenReview={() => {
+            const target = selectedCert;
+            setSelectedCert(null);
+            setReviewTarget(target);
+          }}
           onClose={() => setSelectedCert(null)}
+        />
+      )}
+
+      {/* COURSE REVIEW MODAL */}
+      {reviewTarget && (
+        <CourseReviewModal
+          token={token}
+          courseId={reviewTarget.courseId}
+          courseTitle={reviewTarget.courseTitle}
+          existingReview={reviewTarget.myReview}
+          isJustCompleted
+          onSaved={(_saved, message) => {
+            setReviewTarget(null);
+            notify(message);
+            void loadDashboard();
+          }}
+          onDeleted={() => {
+            setReviewTarget(null);
+            notify("Ulasan kelas berhasil dihapus.");
+            void loadDashboard();
+          }}
+          onClose={() => setReviewTarget(null)}
         />
       )}
     </div>

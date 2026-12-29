@@ -3,34 +3,42 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
   MessageSquare,
   Play,
   Plus,
   Receipt,
   Save,
+  Star,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import { BelajarPaymentsTab } from "./BelajarPaymentsTab";
+import { StarRatingDisplay } from "../belajar/CourseReviewModal";
 import { useSiteData } from "../../context/SiteDataContext";
 import {
   createAdminBelajarCourse,
   deleteAdminBelajarCourse,
+  deleteAdminBelajarReview,
   fetchAdminBelajarCourses,
   fetchAdminBelajarDiscussions,
   fetchAdminBelajarEnrollments,
+  fetchAdminBelajarReviews,
   patchAdminBelajarEnrollment,
   replyAdminBelajarDiscussion,
   saveAdminBelajarCurriculum,
+  toggleAdminBelajarReviewVisibility,
   updateAdminBelajarCourse,
   type AdminBelajarCourse,
   type AdminBelajarEnrollment,
+  type BelajarCourseReview,
   type BelajarDiscussionItem,
 } from "../../lib/belajarApi";
 import { formatRupiah } from "../../lib/utils";
 
-type SubTab = "courses" | "payments" | "enrollments" | "discussions";
+type SubTab = "courses" | "payments" | "enrollments" | "discussions" | "reviews";
 
 interface EditableCourseForm {
   id: string | null;
@@ -111,6 +119,10 @@ export function BelajarManager({ token }: { token: string }) {
   const [courses, setCourses] = useState<AdminBelajarCourse[]>([]);
   const [enrollments, setEnrollments] = useState<AdminBelajarEnrollment[]>([]);
   const [discussions, setDiscussions] = useState<BelajarDiscussionItem[]>([]);
+  const [reviews, setReviews] = useState<BelajarCourseReview[]>([]);
+  const [reviewFilterStatus, setReviewFilterStatus] = useState<"all" | "pending" | "published">("all");
+  const [reviewCourseFilter, setReviewCourseFilter] = useState<string>("all");
+  const [confirmDeleteReviewId, setConfirmDeleteReviewId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -140,14 +152,16 @@ export function BelajarManager({ token }: { token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const [cRes, eRes, dRes] = await Promise.all([
+      const [cRes, eRes, dRes, rRes] = await Promise.all([
         fetchAdminBelajarCourses(token),
         fetchAdminBelajarEnrollments(token),
         fetchAdminBelajarDiscussions(token),
+        fetchAdminBelajarReviews(token).catch(() => ({ items: [] })),
       ]);
       setCourses(cRes.items);
       setEnrollments(eRes.items);
       setDiscussions(dRes.items);
+      setReviews(rRes.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat data LMS Video.");
     } finally {
@@ -332,6 +346,32 @@ export function BelajarManager({ token }: { token: string }) {
     }
   }
 
+  async function handleToggleReviewVisibility(rev: BelajarCourseReview) {
+    try {
+      const next = !rev.isPublished;
+      await toggleAdminBelajarReviewVisibility(token, rev.id, next);
+      notify(
+        next
+          ? "Ulasan terpilih berhasil dipublikasikan ke halaman publik."
+          : "Ulasan ditarik dari tampilan publik."
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengubah status publikasi ulasan.");
+    }
+  }
+
+  async function handleDeleteReview(id: string) {
+    try {
+      await deleteAdminBelajarReview(token, id);
+      setConfirmDeleteReviewId(null);
+      notify("Ulasan dihapus permanen.");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menghapus ulasan.");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -362,6 +402,16 @@ export function BelajarManager({ token }: { token: string }) {
           { id: "payments" as SubTab, label: "Pembayaran & Verifikasi", icon: Receipt },
           { id: "enrollments" as SubTab, label: `Akses Siswa (${enrollments.length})`, icon: Users },
           { id: "discussions" as SubTab, label: `Diskusi Q&A (${discussions.length})`, icon: MessageSquare },
+          {
+            id: "reviews" as SubTab,
+            label: (() => {
+              const pending = reviews.filter((r) => !r.isPublished).length;
+              return pending > 0
+                ? `Ulasan Lulusan (${reviews.length} · ${pending} Baru)`
+                : `Ulasan Lulusan (${reviews.length})`;
+            })(),
+            icon: Star,
+          },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -1060,6 +1110,188 @@ export function BelajarManager({ token }: { token: string }) {
               )}
             </div>
           )}
+
+          {subTab === "reviews" && (() => {
+            const publishedCount = reviews.filter((r) => r.isPublished).length;
+            const pendingCount = reviews.length - publishedCount;
+            const filteredReviews = reviews.filter((rev) => {
+              if (reviewFilterStatus === "pending" && rev.isPublished) return false;
+              if (reviewFilterStatus === "published" && !rev.isPublished) return false;
+              if (reviewCourseFilter !== "all" && rev.courseId !== reviewCourseFilter) {
+                return false;
+              }
+              return true;
+            });
+
+            return (
+              <div className="space-y-4">
+                {/* Curation Info & Counters */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                    <p className="text-xs text-slate-500">Total Ulasan Masuk</p>
+                    <p className="mt-1 font-mono text-2xl font-extrabold text-slate-900 tabular-nums">
+                      {reviews.length}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                    <p className="text-xs font-medium text-amber-800">Menunggu Kurasi (Privat)</p>
+                    <p className="mt-1 font-mono text-2xl font-extrabold text-amber-900 tabular-nums">
+                      {pendingCount}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                    <p className="text-xs font-medium text-emerald-800">Dipublikasikan ke Publik</p>
+                    <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-900 tabular-nums">
+                      {publishedCount}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Filter Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: "all" as const, label: `Semua (${reviews.length})` },
+                      { id: "pending" as const, label: `Menunggu Kurasi (${pendingCount})` },
+                      { id: "published" as const, label: `Dipublikasikan (${publishedCount})` },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setReviewFilterStatus(opt.id)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          reviewFilterStatus === opt.id
+                            ? "bg-brand-950 text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <select
+                    aria-label="Filter ulasan berdasarkan kelas"
+                    value={reviewCourseFilter}
+                    onChange={(e) => setReviewCourseFilter(e.target.value)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                  >
+                    <option value="all">Semua Kelas</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {reviews.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                    Belum ada ulasan lulusan dari siswa yang menyelesaikan kelas. Ulasan baru otomatis masuk ke antrean kurasi sebelum dipublikasikan.
+                  </div>
+                ) : filteredReviews.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                    Tidak ada ulasan yang sesuai filter saat ini.
+                  </div>
+                ) : (
+                  filteredReviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className={`rounded-2xl border bg-white p-4 sm:p-5 ${
+                        rev.isPublished ? "border-emerald-200" : "border-slate-200"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-bold text-slate-900">
+                              {rev.studentName}
+                            </p>
+                            <StarRatingDisplay rating={rev.rating} size="xs" />
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                rev.isPublished
+                                  ? "bg-emerald-50 text-emerald-800"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {rev.isPublished ? "Dipublikasikan ke Publik" : "Menunggu Kurasi (Privat)"}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {rev.courseTitle || rev.courseId}
+                            {rev.updatedAt
+                              ? ` · ${new Date(rev.updatedAt).toLocaleDateString("id-ID", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })}`
+                              : ""}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleReviewVisibility(rev)}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              rev.isPublished
+                                ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                                : "bg-brand-700 text-white hover:bg-brand-800"
+                            }`}
+                          >
+                            {rev.isPublished ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Tarik dari Publik</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Publikasikan ke Publik</span>
+                              </>
+                            )}
+                          </button>
+
+                          {confirmDeleteReviewId === rev.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteReview(rev.id)}
+                                className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white"
+                              >
+                                Ya, Hapus
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteReviewId(null)}
+                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteReviewId(rev.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                              aria-label={`Hapus ulasan ${rev.studentName}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Hapus</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                        {rev.comment}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            );
+          })()}
         </>
       )}
     </div>

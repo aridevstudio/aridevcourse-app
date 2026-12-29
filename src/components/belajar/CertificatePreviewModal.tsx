@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, FileDown, X } from "lucide-react";
+import { Check, Copy, Download, FileDown, Star, X } from "lucide-react";
 import {
   DEFAULT_CERTIFICATE_TEMPLATE,
   downloadCertificatePdf,
@@ -14,12 +14,16 @@ interface CertificatePreviewModalProps {
   data: CertificateRenderData;
   templateOverride?: CertificateTemplateConfig;
   onClose: () => void;
+  onOpenReview?: () => void;
+  hasReviewed?: boolean;
 }
 
 export function CertificatePreviewModal({
   data,
   templateOverride,
   onClose,
+  onOpenReview,
+  hasReviewed,
 }: CertificatePreviewModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [template, setTemplate] = useState<CertificateTemplateConfig>(
@@ -127,7 +131,17 @@ export function CertificatePreviewModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenReview && (
+              <button
+                type="button"
+                onClick={onOpenReview}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
+                <span>{hasReviewed ? "Ubah Ulasan" : "Beri Ulasan Kelas"}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={loading || downloading !== null}
