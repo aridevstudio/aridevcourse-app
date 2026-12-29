@@ -34,7 +34,11 @@ export interface EventItem {
   format: EventFormat;
   registrationDeadline?: string;
   registrationUrl?: string; // Only populated when verified and configured
-  meetingUrl?: string; // Only populated when verified and configured
+  meetingUrl?: string; // Legacy/fallback field; live links stored in protected event_meeting_access
+  ticketPrice?: number | null; // 0 or undefined = Gratis, >0 = Tiket Berbayar (Rp)
+  ticketQuota?: number | null; // Optional capacity limit
+  meetingPlatform?: string; // e.g. "Zoom", "Google Meet"
+  offlineCheckInNote?: string; // Venue check-in / registrasi ulang instructions
   requirements: string[];
   agenda: EventAgendaItem[];
   status: EventStatus;

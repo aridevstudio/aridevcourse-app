@@ -63,6 +63,20 @@ service cloud.firestore {
       return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
     }
 
+    function hasConfirmedEventTicket(eventId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/event_tickets/$(request.auth.uid + '__' + eventId)) &&
+        get(/databases/$(database)/documents/event_tickets/$(request.auth.uid + '__' + eventId)).data.status == 'dikonfirmasi';
+    }
+
+    function getEventTicketPrice(eventId) {
+      return ('ticketPrice' in get(/databases/$(database)/documents/events/$(eventId)).data &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.ticketPrice is number &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.ticketPrice > 0)
+        ? get(/databases/$(database)/documents/events/$(eventId)).data.ticketPrice
+        : 0;
+    }
+
     // ---- Validation Blueprints ----
     function isValidAdminUser(data) {
       return data.keys().hasAll(['email', 'label', 'createdAt']) &&
@@ -152,6 +166,10 @@ service cloud.firestore {
         isOptionalString(data, 'format', 60) &&
         isOptionalString(data, 'registrationUrl', 500) &&
         isOptionalString(data, 'meetingUrl', 500) &&
+        isOptionalString(data, 'meetingPlatform', 40) &&
+        isOptionalString(data, 'offlineCheckInNote', 500) &&
+        (!('ticketPrice' in data) || data.ticketPrice == null || (data.ticketPrice is number && data.ticketPrice >= 0 && data.ticketPrice <= 100000000)) &&
+        (!('ticketQuota' in data) || data.ticketQuota == null || (data.ticketQuota is number && data.ticketQuota >= 0 && data.ticketQuota <= 100000)) &&
         isOptionalList(data, 'requirements', 30) &&
         isOptionalList(data, 'agenda', 40) &&
         isOptionalList(data, 'galleryPhotos', 30) &&
@@ -371,6 +389,77 @@ service cloud.firestore {
         data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 2000 &&
         data.isPublished is bool &&
         data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventMeetingAccess(data) {
+      return data.keys().hasAll(['eventId', 'meetingPlatform', 'meetingUrl', 'meetingPasscode', 'accessInstructions', 'updatedAt']) &&
+        data.keys().hasOnly(['eventId', 'meetingPlatform', 'meetingUrl', 'meetingPasscode', 'accessInstructions', 'updatedAt']) &&
+        isValidId(data.eventId) &&
+        data.meetingPlatform is string && data.meetingPlatform.size() <= 40 &&
+        data.meetingUrl is string && data.meetingUrl.size() <= 500 &&
+        data.meetingPasscode is string && data.meetingPasscode.size() <= 100 &&
+        data.accessInstructions is string && data.accessInstructions.size() <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventTicket(data) {
+      return data.keys().hasAll([
+          'id', 'ticketCode', 'eventId', 'eventSlug', 'eventTitle', 'eventFormat',
+          'eventDate', 'eventTime', 'eventLocation', 'studentId', 'studentName',
+          'studentEmail', 'studentPhone', 'amount', 'paymentMethod', 'senderName',
+          'senderBank', 'transferDate', 'notes', 'hasProof', 'proofMime',
+          'proofOriginalName', 'status', 'rejectionReason', 'reviewedBy',
+          'reviewedAt', 'checkedInAt', 'checkedInBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ticketCode', 'eventId', 'eventSlug', 'eventTitle', 'eventFormat',
+          'eventDate', 'eventTime', 'eventLocation', 'studentId', 'studentName',
+          'studentEmail', 'studentPhone', 'amount', 'paymentMethod', 'senderName',
+          'senderBank', 'transferDate', 'notes', 'hasProof', 'proofMime',
+          'proofOriginalName', 'status', 'rejectionReason', 'reviewedBy',
+          'reviewedAt', 'checkedInAt', 'checkedInBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidCompositeId(data.id) &&
+        data.ticketCode is string && data.ticketCode.size() >= 6 && data.ticketCode.size() <= 40 &&
+        isValidId(data.eventId) &&
+        data.eventSlug is string && data.eventSlug.size() <= 140 &&
+        data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 200 &&
+        data.eventFormat is string && data.eventFormat.size() <= 40 &&
+        data.eventDate is string && data.eventDate.size() <= 60 &&
+        data.eventTime is string && data.eventTime.size() <= 60 &&
+        data.eventLocation is string && data.eventLocation.size() <= 200 &&
+        isValidId(data.studentId) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 160 &&
+        data.studentEmail is string && data.studentEmail.size() >= 5 && data.studentEmail.size() <= 200 &&
+        data.studentPhone is string && data.studentPhone.size() <= 40 &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        data.paymentMethod is string && data.paymentMethod.size() <= 80 &&
+        data.senderName is string && data.senderName.size() <= 160 &&
+        data.senderBank is string && data.senderBank.size() <= 100 &&
+        data.transferDate is string && data.transferDate.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.hasProof is bool &&
+        data.proofMime is string && data.proofMime.size() <= 80 &&
+        data.proofOriginalName is string && data.proofOriginalName.size() <= 200 &&
+        data.status in ['menunggu_pembayaran', 'menunggu_verifikasi', 'dikonfirmasi', 'ditolak'] &&
+        data.rejectionReason is string && data.rejectionReason.size() <= 1000 &&
+        (data.reviewedBy == null || (data.reviewedBy is string && data.reviewedBy.size() <= 160)) &&
+        (data.reviewedAt == null || (data.reviewedAt is string && data.reviewedAt.size() <= 60)) &&
+        (data.checkedInAt == null || (data.checkedInAt is string && data.checkedInAt.size() <= 60)) &&
+        (data.checkedInBy == null || (data.checkedInBy is string && data.checkedInBy.size() <= 160)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventTicketProof(data) {
+      return data.keys().hasAll(['ticketId', 'studentId', 'mime', 'originalName', 'dataUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['ticketId', 'studentId', 'mime', 'originalName', 'dataUrl', 'updatedAt']) &&
+        isValidCompositeId(data.ticketId) &&
+        isValidId(data.studentId) &&
+        data.mime in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] &&
+        data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 200 &&
+        data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 900000 &&
         data.updatedAt is timestamp;
     }
 
@@ -763,6 +852,110 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidCompositeId(reviewId) && (isAdmin() || isOwner(existing().studentId));
+    }
+
+    // ---- Protected Event Online Meeting Links (Zoom / Google Meet) ----
+    match /event_meeting_access/{eventId} {
+      allow get: if isValidId(eventId) && (isAdmin() || hasConfirmedEventTicket(eventId));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(eventId) && isValidEventMeetingAccess(incoming()) &&
+        incoming().eventId == eventId &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(eventId) && isValidEventMeetingAccess(incoming()) &&
+        incoming().eventId == existing().eventId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // ---- Event Tickets & Offline Re-Registration ({studentId}__{eventId}) ----
+    match /event_tickets/{ticketId} {
+      allow get: if isValidCompositeId(ticketId) && (
+        isAdmin() ||
+        (resource == null && isVerified() && ticketId.matches('^' + request.auth.uid + '__.*')) ||
+        (resource != null && isOwner(existing().studentId))
+      );
+      allow list: if (isVerified() && resource.data.studentId == request.auth.uid) || isAdmin();
+      allow create: if isValidCompositeId(ticketId) && isValidEventTicket(incoming()) &&
+        incoming().id == ticketId &&
+        ticketId == incoming().studentId + '__' + incoming().eventId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/events/$(incoming().eventId)) &&
+            get(/databases/$(database)/documents/events/$(incoming().eventId)).data.isPublished == true &&
+            get(/databases/$(database)/documents/events/$(incoming().eventId)).data.status == 'open' &&
+            incoming().amount == getEventTicketPrice(incoming().eventId) &&
+            incoming().hasProof == false &&
+            incoming().rejectionReason == '' &&
+            incoming().reviewedBy == null &&
+            incoming().reviewedAt == null &&
+            incoming().checkedInAt == null &&
+            incoming().checkedInBy == null && (
+              (incoming().amount == 0 && incoming().status == 'dikonfirmasi') ||
+              (incoming().amount > 0 && incoming().status == 'menunggu_pembayaran')
+            )
+          )
+        );
+      allow update: if isValidCompositeId(ticketId) && isValidEventTicket(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ticketCode == existing().ticketCode &&
+        incoming().eventId == existing().eventId &&
+        incoming().studentId == existing().studentId &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            existing().status in ['menunggu_pembayaran', 'ditolak'] &&
+            incoming().status == 'menunggu_verifikasi' &&
+            incoming().hasProof == true &&
+            incoming().reviewedBy == existing().reviewedBy &&
+            incoming().reviewedAt == existing().reviewedAt &&
+            incoming().checkedInAt == existing().checkedInAt &&
+            incoming().checkedInBy == existing().checkedInBy &&
+            incoming().rejectionReason == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName', 'studentPhone', 'paymentMethod', 'senderName', 'senderBank',
+              'transferDate', 'notes', 'hasProof', 'proofMime', 'proofOriginalName',
+              'status', 'rejectionReason', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidCompositeId(ticketId);
+    }
+
+    // ---- Private Event Ticket Transfer Proof Payloads (No List!) ----
+    match /event_ticket_proofs/{ticketId} {
+      allow get: if isValidCompositeId(ticketId) && (isOwner(existing().studentId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidCompositeId(ticketId) && isValidEventTicketProof(incoming()) &&
+        incoming().ticketId == ticketId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/event_tickets/$(ticketId)) &&
+            get(/databases/$(database)/documents/event_tickets/$(ticketId)).data.studentId == request.auth.uid &&
+            get(/databases/$(database)/documents/event_tickets/$(ticketId)).data.status in ['menunggu_pembayaran', 'ditolak']
+          )
+        );
+      allow update: if isValidCompositeId(ticketId) && isValidEventTicketProof(incoming()) &&
+        incoming().ticketId == existing().ticketId &&
+        incoming().studentId == existing().studentId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/event_tickets/$(ticketId)) &&
+            get(/databases/$(database)/documents/event_tickets/$(ticketId)).data.studentId == request.auth.uid &&
+            get(/databases/$(database)/documents/event_tickets/$(ticketId)).data.status in ['menunggu_pembayaran', 'ditolak'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['mime', 'originalName', 'dataUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidCompositeId(ticketId);
     }
   }
 }

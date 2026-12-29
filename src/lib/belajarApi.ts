@@ -1186,7 +1186,13 @@ export async function fetchAuthorizedProofBlob(
   urlOrPaymentId: string,
   _token: string
 ): Promise<{ objectUrl: string; mime: string }> {
-  let paymentId = urlOrPaymentId.trim();
+  const raw = urlOrPaymentId.trim();
+  if (raw.startsWith("event-ticket-proof://")) {
+    const ticketId = decodeURIComponent(raw.slice("event-ticket-proof://".length));
+    const { fetchAuthorizedEventTicketProofBlob } = await import("./eventTicketApi");
+    return fetchAuthorizedEventTicketProofBlob(ticketId);
+  }
+  let paymentId = raw;
   const match = paymentId.match(/\/payments\/([^/]+)\/proof/);
   if (match?.[1]) {
     paymentId = decodeURIComponent(match[1]);

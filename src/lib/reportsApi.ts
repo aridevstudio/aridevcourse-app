@@ -623,7 +623,7 @@ export async function fetchAdminReportData(
       title: String(e.title ?? ""),
       category: String(e.category ?? "-"),
       levelOrStatus: String(e.status ?? "-"),
-      price: null,
+      price: typeof e.ticketPrice === "number" ? e.ticketPrice : null,
       isPublished: Boolean(e.isPublished),
       meta: String(e.eventDate ?? "-"),
     });

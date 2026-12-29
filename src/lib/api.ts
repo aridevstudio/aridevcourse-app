@@ -329,6 +329,16 @@ function normalizeResourcePayload(
         registrationDeadline: String(p.registrationDeadline ?? "").slice(0, 60),
         registrationUrl: String(p.registrationUrl ?? "").slice(0, 500),
         meetingUrl: String(p.meetingUrl ?? "").slice(0, 500),
+        ticketPrice:
+          p.ticketPrice === null || p.ticketPrice === undefined || p.ticketPrice === ""
+            ? 0
+            : Math.max(0, Number(p.ticketPrice) || 0),
+        ticketQuota:
+          p.ticketQuota === null || p.ticketQuota === undefined || p.ticketQuota === ""
+            ? null
+            : Math.max(0, Math.round(Number(p.ticketQuota) || 0)),
+        meetingPlatform: String(p.meetingPlatform ?? "").slice(0, 40),
+        offlineCheckInNote: String(p.offlineCheckInNote ?? "").slice(0, 500),
         requirements: Array.isArray(p.requirements) ? p.requirements.slice(0, 30) : [],
         agenda: Array.isArray(p.agenda) ? p.agenda.slice(0, 40) : [],
         status: String(p.status ?? "upcoming").slice(0, 40),
@@ -915,6 +925,10 @@ export async function seedAllInitialDataToFirestore(): Promise<{
       registrationDeadline: e.registrationDeadline ?? "",
       registrationUrl: e.registrationUrl ?? "",
       meetingUrl: e.meetingUrl ?? "",
+      ticketPrice: typeof e.ticketPrice === "number" ? e.ticketPrice : 0,
+      ticketQuota: typeof e.ticketQuota === "number" ? e.ticketQuota : null,
+      meetingPlatform: e.meetingPlatform ?? "",
+      offlineCheckInNote: e.offlineCheckInNote ?? "",
       speaker: e.speaker ?? "",
       collaborators: e.collaborators ?? "",
       galleryPhotos: e.galleryPhotos ?? [],

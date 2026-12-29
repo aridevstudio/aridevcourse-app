@@ -40,13 +40,16 @@ export type BackupCollectionName =
   | "belajar_discussions"
   | "belajar_reviews"
   | "belajar_payments"
-  | "belajar_payment_proofs";
+  | "belajar_payment_proofs"
+  | "event_meeting_access"
+  | "event_tickets"
+  | "event_ticket_proofs";
 
 export interface BackupCollectionMeta {
   name: BackupCollectionName;
   label: string;
   group: "Konten Website" | "LMS Kelas Video" | "Pengguna & Transaksi";
-  idField: "id" | "key" | "lessonId" | "paymentId";
+  idField: "id" | "key" | "lessonId" | "paymentId" | "eventId" | "ticketId";
   compositeId?: boolean;
   noList?: boolean;
   description: string;
@@ -182,6 +185,30 @@ export const BACKUP_COLLECTIONS: BackupCollectionMeta[] = [
     idField: "paymentId",
     noList: true,
     description: "Gambar/PDF bukti transfer (membuat ukuran file lebih besar).",
+  },
+  {
+    name: "event_meeting_access",
+    label: "Akses Meeting Event Online",
+    group: "Konten Website",
+    idField: "eventId",
+    description: "Link Zoom/Google Meet privat per event.",
+  },
+  {
+    name: "event_tickets",
+    label: "Tiket & Kehadiran Event",
+    group: "Pengguna & Transaksi",
+    idField: "id",
+    compositeId: true,
+    description: "Pesanan tiket event, status bayar, dan riwayat check-in offline.",
+  },
+  {
+    name: "event_ticket_proofs",
+    label: "Bukti Transfer Tiket Event",
+    group: "Pengguna & Transaksi",
+    idField: "ticketId",
+    compositeId: true,
+    noList: true,
+    description: "Gambar/PDF bukti transfer pembelian tiket event.",
   },
 ];
 
@@ -428,9 +455,11 @@ export async function exportFirestoreBackup(options?: {
   const requested =
     options?.collections && options.collections.length > 0
       ? options.collections
-      : BACKUP_COLLECTIONS.filter((c) => includeProofs || c.name !== "belajar_payment_proofs").map(
-          (c) => c.name
-        );
+      : BACKUP_COLLECTIONS.filter(
+          (c) =>
+            includeProofs ||
+            (c.name !== "belajar_payment_proofs" && c.name !== "event_ticket_proofs")
+        ).map((c) => c.name);
 
   const selected = Array.from(new Set(requested)).filter((name) =>
     COLLECTION_META_MAP.has(name)
@@ -443,6 +472,7 @@ export async function exportFirestoreBackup(options?: {
   const counts: Record<string, number> = {};
   const warnings: string[] = [];
   let paymentDocsForProofs: BackupDocumentPayload[] = [];
+  let eventTicketDocsForProofs: BackupDocumentPayload[] = [];
   let totalDocs = 0;
 
   for (let i = 0; i < selected.length; i++) {
@@ -493,6 +523,48 @@ export async function exportFirestoreBackup(options?: {
       continue;
     }
 
+    if (colName === "event_ticket_proofs") {
+      let ticketsSource = eventTicketDocsForProofs;
+      if (ticketsSource.length === 0 && !selected.includes("event_tickets")) {
+        try {
+          const tDocs = await fetchAllDocsPaginated("event_tickets");
+          ticketsSource = tDocs.map((d) => ({
+            _docId: d.id,
+            ...(serializeValue(d.data()) as Record<string, unknown>),
+          }));
+        } catch (err) {
+          warnings.push(
+            `Daftar tiket event tidak dapat dibaca untuk bukti transfer: ${formatReadableError(err)}`
+          );
+          dataMap[colName] = [];
+          counts[colName] = 0;
+          continue;
+        }
+      }
+
+      const proofs: BackupDocumentPayload[] = [];
+      const withProof = ticketsSource.filter((t) => t.hasProof === true && typeof t._docId === "string");
+      for (const t of withProof) {
+        try {
+          const proofSnap = await getDoc(doc(db, "event_ticket_proofs", t._docId));
+          if (proofSnap.exists()) {
+            proofs.push({
+              _docId: proofSnap.id,
+              ...(serializeValue(proofSnap.data()) as Record<string, unknown>),
+            });
+          }
+        } catch (err) {
+          warnings.push(
+            `Bukti tiket ${t._docId} gagal dibaca: ${formatReadableError(err)}`
+          );
+        }
+      }
+      dataMap[colName] = proofs;
+      counts[colName] = proofs.length;
+      totalDocs += proofs.length;
+      continue;
+    }
+
     try {
       const docs = await fetchAllDocsPaginated(colName);
       const serialized = docs.map((d) => ({
@@ -505,6 +577,8 @@ export async function exportFirestoreBackup(options?: {
 
       if (colName === "belajar_payments") {
         paymentDocsForProofs = serialized;
+      } else if (colName === "event_tickets") {
+        eventTicketDocsForProofs = serialized;
       }
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, colName);
@@ -1009,6 +1083,88 @@ function normalizeDocForWrite(
         ).slice(0, 128),
         mime,
         originalName: String(cleaned.originalName ?? "bukti-transfer").slice(0, 200) || "bukti",
+        dataUrl,
+        updatedAt: serverTimestamp(),
+      };
+      return isExisting ? { kind: "update", data } : { kind: "create", data };
+    }
+
+    case "event_meeting_access": {
+      const data: Record<string, unknown> = {
+        eventId: docId,
+        meetingPlatform: String(cleaned.meetingPlatform ?? "Zoom").slice(0, 40),
+        meetingUrl: String(cleaned.meetingUrl ?? "").slice(0, 500),
+        meetingPasscode: String(cleaned.meetingPasscode ?? "").slice(0, 100),
+        accessInstructions: String(cleaned.accessInstructions ?? "").slice(0, 1000),
+        updatedAt: serverTimestamp(),
+      };
+      return isExisting ? { kind: "update", data } : { kind: "create", data };
+    }
+
+    case "event_tickets": {
+      const status =
+        cleaned.status === "menunggu_pembayaran" ||
+        cleaned.status === "menunggu_verifikasi" ||
+        cleaned.status === "dikonfirmasi" ||
+        cleaned.status === "ditolak"
+          ? cleaned.status
+          : "menunggu_pembayaran";
+      const data: Record<string, unknown> = {
+        id: docId,
+        ticketCode: String(isExisting ? existingData?.ticketCode ?? cleaned.ticketCode : cleaned.ticketCode ?? docId).slice(0, 40),
+        eventId: String(isExisting ? existingData?.eventId ?? cleaned.eventId : cleaned.eventId ?? "").slice(0, 128),
+        eventSlug: String(cleaned.eventSlug ?? "").slice(0, 140),
+        eventTitle: String(cleaned.eventTitle ?? "Event ARIDEV").slice(0, 200),
+        eventFormat: String(cleaned.eventFormat ?? "Online").slice(0, 40),
+        eventDate: String(cleaned.eventDate ?? "").slice(0, 60),
+        eventTime: String(cleaned.eventTime ?? "").slice(0, 60),
+        eventLocation: String(cleaned.eventLocation ?? "").slice(0, 200),
+        studentId: String(isExisting ? existingData?.studentId ?? cleaned.studentId : cleaned.studentId ?? "").slice(0, 128),
+        studentName: String(cleaned.studentName ?? "Peserta").slice(0, 160),
+        studentEmail: String(cleaned.studentEmail ?? "peserta@aridevstudio.com").slice(0, 200),
+        studentPhone: String(cleaned.studentPhone ?? "").slice(0, 40),
+        amount: isExisting
+          ? Number(existingData?.amount ?? cleaned.amount ?? 0)
+          : Math.max(0, Number(cleaned.amount ?? 0)),
+        paymentMethod: String(cleaned.paymentMethod ?? "Transfer Bank").slice(0, 80),
+        senderName: String(cleaned.senderName ?? "").slice(0, 160),
+        senderBank: String(cleaned.senderBank ?? "").slice(0, 100),
+        transferDate: String(cleaned.transferDate ?? "").slice(0, 40),
+        notes: String(cleaned.notes ?? "").slice(0, 1000),
+        hasProof: Boolean(cleaned.hasProof),
+        proofMime: String(cleaned.proofMime ?? "").slice(0, 80),
+        proofOriginalName: String(cleaned.proofOriginalName ?? "").slice(0, 200),
+        status,
+        rejectionReason: String(cleaned.rejectionReason ?? "").slice(0, 1000),
+        reviewedBy: typeof cleaned.reviewedBy === "string" && cleaned.reviewedBy.length > 0 ? cleaned.reviewedBy.slice(0, 160) : null,
+        reviewedAt: typeof cleaned.reviewedAt === "string" && cleaned.reviewedAt.length > 0 ? cleaned.reviewedAt.slice(0, 60) : null,
+        checkedInAt: typeof cleaned.checkedInAt === "string" && cleaned.checkedInAt.length > 0 ? cleaned.checkedInAt.slice(0, 60) : null,
+        checkedInBy: typeof cleaned.checkedInBy === "string" && cleaned.checkedInBy.length > 0 ? cleaned.checkedInBy.slice(0, 160) : null,
+      };
+      return isExisting
+        ? { kind: "update", data: applyUpdateTimestamps(data) }
+        : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
+    }
+
+    case "event_ticket_proofs": {
+      const mime =
+        cleaned.mime === "image/jpeg" ||
+        cleaned.mime === "image/png" ||
+        cleaned.mime === "image/webp" ||
+        cleaned.mime === "application/pdf"
+          ? cleaned.mime
+          : "image/jpeg";
+      const dataUrl = String(cleaned.dataUrl ?? "");
+      if (dataUrl.length < 20 || dataUrl.length > 900000) {
+        return { kind: "skip", data: {} };
+      }
+      const data: Record<string, unknown> = {
+        ticketId: docId,
+        studentId: String(
+          isExisting ? existingData?.studentId ?? cleaned.studentId : cleaned.studentId ?? ""
+        ).slice(0, 128),
+        mime,
+        originalName: String(cleaned.originalName ?? "bukti-tiket").slice(0, 200) || "bukti-tiket",
         dataUrl,
         updatedAt: serverTimestamp(),
       };

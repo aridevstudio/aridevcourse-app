@@ -1,27 +1,146 @@
 import {
   ArrowRight,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
+  Eye,
+  FileUp,
   Info,
   Lock,
   MapPin,
+  QrCode,
+  Ticket,
+  Video,
+  X,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { BelajarAuthForm } from "../components/belajar/BelajarAuthForm";
+import { ProofPreviewModal } from "../components/belajar/ProofPreviewModal";
 import { EventCard } from "../components/event/EventCard";
+import { EventTicketCardModal } from "../components/event/EventTicketCardModal";
+import { EventTicketProofModal } from "../components/event/EventTicketProofModal";
 import { ArtworkThumbnail } from "../components/shared/ArtworkThumbnail";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
+import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
+import { isSafeDisplayUrl } from "../lib/belajarApi";
+import {
+  createOrGetEventTicket,
+  fetchMyEventTicket,
+  fetchUnlockedEventMeetingAccess,
+  getEventTicketPriceValue,
+  getTicketStatusMeta,
+  type EventMeetingAccess,
+  type EventTicketItem,
+} from "../lib/eventTicketApi";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
-import { formatTanggalIndonesia, getEventStatusLabel } from "../lib/utils";
+import { formatRupiah, formatTanggalIndonesia, getEventStatusLabel } from "../lib/utils";
 import { NotFoundPage } from "./NotFoundPage";
 
 export function EventDetailPage() {
   const { events, settings } = useSiteData();
+  const { token, student } = useBelajarAuth();
   const { slug = "" } = useParams<{ slug: string }>();
   const event = events.find((e) => e.slug === slug);
+
+  const [ticket, setTicket] = useState<EventTicketItem | null>(null);
+  const [meetingAccess, setMeetingAccess] = useState<EventMeetingAccess | null>(null);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const [ticketError, setTicketError] = useState<string | null>(null);
+  const [ticketNotice, setTicketNotice] = useState<string | null>(null);
+  const [participantPhone, setParticipantPhone] = useState("");
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [proofUploadOpen, setProofUploadOpen] = useState(false);
+  const [proofPreviewOpen, setProofPreviewOpen] = useState(false);
+  const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const loadTicketState = useCallback(async () => {
+    if (!event || !token) {
+      setTicket(null);
+      setMeetingAccess(null);
+      return;
+    }
+    setTicketLoading(true);
+    try {
+      const existing = await fetchMyEventTicket(event.id);
+      setTicket(existing);
+      if (
+        existing?.status === "dikonfirmasi" &&
+        (event.format === "Online" || event.format === "Hybrid")
+      ) {
+        const access = await fetchUnlockedEventMeetingAccess(event.id);
+        setMeetingAccess(access);
+      } else {
+        setMeetingAccess(null);
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setTicketLoading(false);
+    }
+  }, [event, token]);
+
+  useEffect(() => {
+    void loadTicketState();
+  }, [loadTicketState]);
+
+  useEffect(() => {
+    if (student?.phone && !participantPhone) {
+      setParticipantPhone(student.phone);
+    }
+  }, [student?.phone, participantPhone]);
+
+  async function handleOrderTicket() {
+    if (!event) return;
+    if (!token) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setOrdering(true);
+    setTicketError(null);
+    setTicketNotice(null);
+    try {
+      const res = await createOrGetEventTicket(event, {
+        fullName: student?.fullName,
+        phone: participantPhone.trim() || student?.phone,
+      });
+      setTicket(res.ticket);
+      if (res.ticket.status === "dikonfirmasi") {
+        if (event.format === "Online" || event.format === "Hybrid") {
+          const access = await fetchUnlockedEventMeetingAccess(event.id);
+          setMeetingAccess(access);
+        }
+        setTicketNotice(
+          res.created
+            ? "Tiket gratis berhasil diterbitkan!"
+            : "Tiket Anda sudah aktif."
+        );
+      } else if (res.created) {
+        setProofUploadOpen(true);
+      }
+    } catch (err) {
+      setTicketError(err instanceof Error ? err.message : "Gagal memesan tiket.");
+    } finally {
+      setOrdering(false);
+    }
+  }
+
+  async function handleCopyText(val: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
 
   const structuredData = useMemo(() => {
     if (!event) return undefined;
@@ -385,47 +504,297 @@ export function EventDetailPage() {
                   )}
                 </dl>
 
-                {/* Never display unconfigured registration or meeting links */}
-                {event.status === "open" ? (
-                  event.registrationUrl ? (
-                    <a
-                      href={event.registrationUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
-                    >
-                      <span>Daftar Sekarang</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <div className="space-y-3">
-                      <Link
-                        to={`/kontak?event=${encodeURIComponent(event.slug)}`}
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
-                      >
-                        <span>Konfirmasi Minat Pendaftaran</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                      <p className="text-xs leading-relaxed text-slate-500">
-                        Tautan formulir pendaftaran eksternal belum
-                        dikonfigurasi. Gunakan halaman kontak untuk mencatat
-                        minat keikutsertaan Anda.
-                      </p>
+                {(() => {
+                  const ticketPrice = getEventTicketPriceValue(event);
+                  const supportsOnline = event.format === "Online" || event.format === "Hybrid";
+                  const supportsOffline = event.format === "Offline" || event.format === "Hybrid";
+                  const ticketStatusMeta = ticket ? getTicketStatusMeta(ticket.status) : null;
+                  const resolvedMeetingUrl =
+                    meetingAccess?.meetingUrl && isSafeDisplayUrl(meetingAccess.meetingUrl)
+                      ? meetingAccess.meetingUrl
+                      : "";
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Price & Benefit Summary */}
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs font-medium text-slate-600">Biaya Tiket</span>
+                          <span className="font-mono text-lg font-extrabold text-brand-800 tabular-nums">
+                            {ticketPrice <= 0 ? "Gratis" : formatRupiah(ticketPrice)}
+                          </span>
+                        </div>
+                        {typeof event.ticketQuota === "number" && event.ticketQuota > 0 && (
+                          <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                            Kuota tersedia: {event.ticketQuota} peserta
+                          </p>
+                        )}
+                        <p className="mt-2.5 border-t border-slate-200 pt-2.5 text-xs leading-relaxed text-slate-600">
+                          {event.format === "Online"
+                            ? `Peserta terkonfirmasi mendapatkan link akses meeting ${event.meetingPlatform || "Zoom / Google Meet"}.`
+                            : event.format === "Offline"
+                            ? "Peserta terkonfirmasi mendapatkan Kartu Peserta Digital (QR Code) untuk registrasi ulang di lokasi."
+                            : `Peserta terkonfirmasi mendapatkan link meeting ${event.meetingPlatform || "Zoom / Google Meet"} sekaligus Kartu Peserta Digital untuk kehadiran offline.`}
+                        </p>
+                      </div>
+
+                      {ticketError && (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                        >
+                          {ticketError}
+                        </div>
+                      )}
+
+                      {ticketNotice && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+                          {ticketNotice}
+                        </div>
+                      )}
+
+                      {ticketLoading ? (
+                        <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                      ) : ticket ? (
+                        <div className="space-y-3 rounded-xl border border-brand-200 bg-white p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-[11px] font-medium text-slate-500">Kode Tiket Anda</p>
+                              <p className="font-mono text-base font-extrabold text-slate-900">
+                                {ticket.ticketCode}
+                              </p>
+                            </div>
+                            <span className={`text-xs font-bold ${ticketStatusMeta?.className ?? ""}`}>
+                              {ticketStatusMeta?.label}
+                            </span>
+                          </div>
+
+                          {ticket.status === "dikonfirmasi" ? (
+                            <div className="space-y-3 pt-1">
+                              {supportsOnline && (
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs">
+                                  <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                                    <Video className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                                    <span>
+                                      Akses Meeting ({meetingAccess?.meetingPlatform || event.meetingPlatform || "Zoom / Google Meet"})
+                                    </span>
+                                  </div>
+                                  {resolvedMeetingUrl ? (
+                                    <div className="mt-2 space-y-2">
+                                      {meetingAccess?.meetingPasscode && (
+                                        <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5">
+                                          <span className="text-[11px] text-slate-600">
+                                            Passcode:{" "}
+                                            <strong className="font-mono text-slate-900">
+                                              {meetingAccess.meetingPasscode}
+                                            </strong>
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleCopyText(meetingAccess.meetingPasscode, "pass")
+                                            }
+                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700"
+                                          >
+                                            {copiedKey === "pass" ? (
+                                              <Check className="h-3 w-3" />
+                                            ) : (
+                                              <Copy className="h-3 w-3" />
+                                            )}
+                                            <span>{copiedKey === "pass" ? "Disalin" : "Salin"}</span>
+                                          </button>
+                                        </div>
+                                      )}
+                                      {meetingAccess?.accessInstructions && (
+                                        <p className="text-[11px] leading-relaxed text-slate-700">
+                                          {meetingAccess.accessInstructions}
+                                        </p>
+                                      )}
+                                      <div className="flex flex-wrap gap-2">
+                                        <a
+                                          href={resolvedMeetingUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-800"
+                                        >
+                                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                          <span>Buka Link Meeting</span>
+                                        </a>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleCopyText(resolvedMeetingUrl, "url")}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                        >
+                                          {copiedKey === "url" ? (
+                                            <Check className="h-3.5 w-3.5 text-emerald-700" />
+                                          ) : (
+                                            <Copy className="h-3.5 w-3.5" />
+                                          )}
+                                          <span>{copiedKey === "url" ? "Tersalin" : "Salin"}</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-900">
+                                      Link Zoom / Google Meet sedang disiapkan panitia dan akan muncul otomatis di sini.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                              {supportsOffline && (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-slate-900">
+                                      Kartu Peserta Digital
+                                    </span>
+                                    <span
+                                      className={`font-semibold ${
+                                        ticket.checkedInAt ? "text-emerald-700" : "text-slate-600"
+                                      }`}
+                                    >
+                                      {ticket.checkedInAt ? "Sudah Registrasi Ulang" : "Siap Check-in"}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                                    Tunjukkan QR Code pada kartu ini ke panitia saat registrasi ulang di lokasi acara.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCardModalOpen(true)}
+                                    className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-950 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-900"
+                                  >
+                                    <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Buka &amp; Unduh Kartu Peserta</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ) : ticket.status === "menunggu_verifikasi" ? (
+                            <div className="space-y-2.5">
+                              <p className="text-xs leading-relaxed text-amber-800">
+                                Bukti pembayaran telah diterima. Admin akan memverifikasi agar akses tiket Anda aktif.
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {ticket.hasProof && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setProofPreviewOpen(true)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Lihat Bukti</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2.5">
+                              {ticket.status === "ditolak" && ticket.rejectionReason && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-800">
+                                  <strong>Alasan ditolak:</strong> {ticket.rejectionReason}
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setProofUploadOpen(true)}
+                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-800"
+                              >
+                                <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {ticket.status === "ditolak"
+                                    ? "Upload Ulang Bukti Bayar"
+                                    : "Upload Bukti Pembayaran"}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+
+                          <Link
+                            to="/belajar/dashboard?tab=tiket"
+                            className="block pt-1 text-center text-[11px] font-semibold text-brand-700 hover:underline"
+                          >
+                            Lihat semua tiket di Dashboard →
+                          </Link>
+                        </div>
+                      ) : event.status === "open" ? (
+                        <div className="space-y-3">
+                          {token ? (
+                            <>
+                              <div>
+                                <label
+                                  htmlFor="event-wa-phone"
+                                  className="mb-1 block text-xs font-semibold text-slate-700"
+                                >
+                                  Nomor WhatsApp (Opsional)
+                                </label>
+                                <input
+                                  id="event-wa-phone"
+                                  type="tel"
+                                  value={participantPhone}
+                                  onChange={(e) => setParticipantPhone(e.target.value)}
+                                  placeholder="08xxxxxxxxxx"
+                                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                disabled={ordering}
+                                onClick={() => void handleOrderTicket()}
+                                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:opacity-60"
+                              >
+                                <Ticket className="h-4 w-4" aria-hidden="true" />
+                                <span>
+                                  {ordering
+                                    ? "Memproses Tiket..."
+                                    : ticketPrice <= 0
+                                    ? "Klaim Tiket Gratis"
+                                    : "Pesan Tiket Sekarang"}
+                                </span>
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setAuthModalOpen(true)}
+                              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
+                            >
+                              <Ticket className="h-4 w-4" aria-hidden="true" />
+                              <span>
+                                {ticketPrice <= 0
+                                  ? "Masuk untuk Klaim Tiket"
+                                  : "Masuk untuk Beli Tiket"}
+                              </span>
+                            </button>
+                          )}
+
+                          {event.registrationUrl && (
+                            <a
+                              href={event.registrationUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              <span>Formulir Eksternal</span>
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      ) : event.status === "upcoming" ? (
+                        <Link
+                          to={`/kontak?event=${encodeURIComponent(event.slug)}`}
+                          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+                        >
+                          Tanya Jadwal Pembukaan Pendaftaran
+                        </Link>
+                      ) : (
+                        <div className="rounded-lg bg-slate-100 p-3 text-center text-xs font-medium text-slate-600">
+                          Pendaftaran untuk kegiatan ini tidak dibuka ({statusMeta.label}).
+                        </div>
+                      )}
                     </div>
-                  )
-                ) : event.status === "upcoming" ? (
-                  <Link
-                    to={`/kontak?event=${encodeURIComponent(event.slug)}`}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50"
-                  >
-                    Tanya Jadwal Pembukaan Pendaftaran
-                  </Link>
-                ) : (
-                  <div className="rounded-lg bg-slate-100 p-3 text-center text-xs font-medium text-slate-600">
-                    Pendaftaran untuk kegiatan ini tidak dibuka (
-                    {statusMeta.label}).
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </aside>
           </div>
@@ -453,6 +822,69 @@ export function EventDetailPage() {
             </div>
           </Container>
         </section>
+      )}
+
+      {/* INLINE AUTH MODAL */}
+      {authModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          onClick={() => setAuthModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Masuk akun untuk pemesanan tiket"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(false)}
+              aria-label="Tutup dialog login"
+              className="absolute top-3 right-3 z-10 rounded-lg bg-white/90 p-1.5 text-slate-500 shadow-xs hover:text-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <BelajarAuthForm
+              title="Masuk Akun untuk Pesan Tiket Event"
+              subtitle="Gunakan akun Google Anda agar link meeting online atau Kartu Peserta Digital tersimpan di dashboard."
+              onSuccess={() => setAuthModalOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* UPLOAD TICKET PROOF MODAL */}
+      {proofUploadOpen && ticket && (
+        <EventTicketProofModal
+          ticket={ticket}
+          onSuccess={(updated, message) => {
+            setTicket(updated);
+            setProofUploadOpen(false);
+            setTicketNotice(message);
+          }}
+          onClose={() => setProofUploadOpen(false)}
+        />
+      )}
+
+      {/* PROOF PREVIEW MODAL */}
+      {proofPreviewOpen && ticket && token && (
+        <ProofPreviewModal
+          url={`event-ticket-proof://${encodeURIComponent(ticket.id)}`}
+          token={token}
+          title={`Bukti Pembayaran ${ticket.ticketCode}`}
+          subtitle={`${event.title} · ${formatRupiah(ticket.amount)}`}
+          onClose={() => setProofPreviewOpen(false)}
+        />
+      )}
+
+      {/* DIGITAL PARTICIPANT CARD MODAL */}
+      {cardModalOpen && ticket && (
+        <EventTicketCardModal
+          ticket={ticket}
+          offlineCheckInNote={event.offlineCheckInNote}
+          onClose={() => setCardModalOpen(false)}
+        />
       )}
     </>
   );

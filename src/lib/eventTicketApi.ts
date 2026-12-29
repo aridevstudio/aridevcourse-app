@@ -1,0 +1,824 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
+import QRCode from "qrcode";
+import type { EventItem } from "../types/event";
+import { ApiError } from "./api";
+import {
+  OperationType,
+  auth,
+  compressImageDataUrl,
+  db,
+  handleFirestoreError,
+  toIsoString,
+} from "./firebaseDb";
+
+export type EventTicketStatus =
+  | "menunggu_pembayaran"
+  | "menunggu_verifikasi"
+  | "dikonfirmasi"
+  | "ditolak";
+
+export interface EventMeetingAccess {
+  eventId: string;
+  meetingPlatform: string;
+  meetingUrl: string;
+  meetingPasscode: string;
+  accessInstructions: string;
+  updatedAt: string;
+}
+
+export interface EventTicketItem {
+  id: string;
+  ticketCode: string;
+  eventId: string;
+  eventSlug: string;
+  eventTitle: string;
+  eventFormat: string;
+  eventDate: string;
+  eventTime: string;
+  eventLocation: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  studentPhone: string;
+  amount: number;
+  paymentMethod: string;
+  senderName: string;
+  senderBank: string;
+  transferDate: string;
+  notes: string;
+  hasProof: boolean;
+  proofMime: string;
+  proofOriginalName: string;
+  status: EventTicketStatus;
+  rejectionReason: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  checkedInAt: string | null;
+  checkedInBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function requireSignedInUser() {
+  const user = auth.currentUser;
+  if (!user || !user.uid) {
+    throw new ApiError("Silakan masuk dengan akun Google terlebih dahulu.", 401);
+  }
+  return user;
+}
+
+function generateTicketCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  const bytes = new Uint8Array(6);
+  if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+    for (let i = 0; i < bytes.length; i++) {
+      suffix += chars[bytes[i] % chars.length];
+    }
+  } else {
+    for (let i = 0; i < 6; i++) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+  }
+  return `EVT-${suffix}`;
+}
+
+function serializeTicket(id: string, raw: Record<string, unknown>): EventTicketItem {
+  return {
+    id,
+    ticketCode: String(raw.ticketCode ?? ""),
+    eventId: String(raw.eventId ?? ""),
+    eventSlug: String(raw.eventSlug ?? ""),
+    eventTitle: String(raw.eventTitle ?? "Event ARIDEV"),
+    eventFormat: String(raw.eventFormat ?? "Online"),
+    eventDate: String(raw.eventDate ?? ""),
+    eventTime: String(raw.eventTime ?? ""),
+    eventLocation: String(raw.eventLocation ?? ""),
+    studentId: String(raw.studentId ?? ""),
+    studentName: String(raw.studentName ?? "Peserta"),
+    studentEmail: String(raw.studentEmail ?? ""),
+    studentPhone: String(raw.studentPhone ?? ""),
+    amount: Number(raw.amount ?? 0),
+    paymentMethod: String(raw.paymentMethod ?? ""),
+    senderName: String(raw.senderName ?? ""),
+    senderBank: String(raw.senderBank ?? ""),
+    transferDate: String(raw.transferDate ?? ""),
+    notes: String(raw.notes ?? ""),
+    hasProof: Boolean(raw.hasProof),
+    proofMime: String(raw.proofMime ?? ""),
+    proofOriginalName: String(raw.proofOriginalName ?? ""),
+    status: (String(raw.status ?? "menunggu_pembayaran") as EventTicketStatus),
+    rejectionReason: String(raw.rejectionReason ?? ""),
+    reviewedBy: (raw.reviewedBy as string | null) ?? null,
+    reviewedAt: (raw.reviewedAt as string | null) ?? null,
+    checkedInAt: (raw.checkedInAt as string | null) ?? null,
+    checkedInBy: (raw.checkedInBy as string | null) ?? null,
+    createdAt: toIsoString(raw.createdAt),
+    updatedAt: toIsoString(raw.updatedAt),
+  };
+}
+
+export function getEventTicketPriceValue(event: Pick<EventItem, "ticketPrice">): number {
+  return typeof event.ticketPrice === "number" && Number.isFinite(event.ticketPrice) && event.ticketPrice > 0
+    ? Math.round(event.ticketPrice)
+    : 0;
+}
+
+export async function createOrGetEventTicket(
+  event: EventItem,
+  participantInfo?: { fullName?: string; phone?: string }
+): Promise<{ ticket: EventTicketItem; created: boolean }> {
+  const user = requireSignedInUser();
+  const ticketId = `${user.uid}__${event.id}`;
+  const ticketRef = doc(db, "event_tickets", ticketId);
+
+  try {
+    const existingSnap = await getDoc(ticketRef);
+    if (existingSnap.exists()) {
+      return {
+        ticket: serializeTicket(existingSnap.id, existingSnap.data() as Record<string, unknown>),
+        created: false,
+      };
+    }
+
+    if (event.status !== "open" || !event.isPublished) {
+      throw new ApiError("Pendaftaran tiket untuk event ini sedang tidak dibuka.", 400);
+    }
+
+    const studentRef = doc(db, "belajar_students", user.uid);
+    const studentSnap = await getDoc(studentRef);
+    if (!studentSnap.exists()) {
+      await setDoc(studentRef, {
+        id: user.uid,
+        fullName: (participantInfo?.fullName || user.displayName || "Peserta ARIDEV").trim().slice(0, 160),
+        email: (user.email || "").toLowerCase().slice(0, 200),
+        phone: (participantInfo?.phone || "").trim().slice(0, 40),
+        avatarUrl: (user.photoURL || "").slice(0, 600),
+        authProvider: "google",
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (studentSnap.data()?.isActive === false) {
+      throw new ApiError("Akun Anda sedang dinonaktifkan oleh admin.", 403);
+    }
+
+    const studentData = studentSnap.exists() ? studentSnap.data() : {};
+    const finalName = (
+      participantInfo?.fullName ||
+      String(studentData.fullName ?? "") ||
+      user.displayName ||
+      "Peserta ARIDEV"
+    )
+      .trim()
+      .slice(0, 160);
+    const finalPhone = (participantInfo?.phone || String(studentData.phone ?? "")).trim().slice(0, 40);
+    const finalEmail = (String(studentData.email ?? "") || user.email || "").toLowerCase().slice(0, 200);
+
+    const amount = getEventTicketPriceValue(event);
+    const eventTime =
+      event.startTime && event.endTime ? `${event.startTime} – ${event.endTime} WIB` : event.startTime || "";
+
+    const payload = {
+      id: ticketId,
+      ticketCode: generateTicketCode(),
+      eventId: event.id,
+      eventSlug: event.slug.slice(0, 140),
+      eventTitle: event.title.slice(0, 200),
+      eventFormat: event.format.slice(0, 40),
+      eventDate: event.eventDate.slice(0, 60),
+      eventTime: eventTime.slice(0, 60),
+      eventLocation: event.location.slice(0, 200),
+      studentId: user.uid,
+      studentName: finalName.length >= 2 ? finalName : "Peserta ARIDEV",
+      studentEmail: finalEmail,
+      studentPhone: finalPhone,
+      amount,
+      paymentMethod: amount === 0 ? "Tiket Gratis" : "Transfer Bank",
+      senderName: "",
+      senderBank: "",
+      transferDate: "",
+      notes: "",
+      hasProof: false,
+      proofMime: "",
+      proofOriginalName: "",
+      status: (amount === 0 ? "dikonfirmasi" : "menunggu_pembayaran") as EventTicketStatus,
+      rejectionReason: "",
+      reviewedBy: null,
+      reviewedAt: null,
+      checkedInAt: null,
+      checkedInBy: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    await setDoc(ticketRef, payload);
+    const saved = await getDoc(ticketRef);
+    return {
+      ticket: serializeTicket(saved.id, (saved.data() ?? payload) as Record<string, unknown>),
+      created: true,
+    };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    handleFirestoreError(error, OperationType.CREATE, `event_tickets/${ticketId}`);
+  }
+}
+
+export async function fetchMyEventTicket(eventId: string): Promise<EventTicketItem | null> {
+  const user = auth.currentUser;
+  if (!user || !user.uid) return null;
+  const ticketId = `${user.uid}__${eventId}`;
+  try {
+    const snap = await getDoc(doc(db, "event_tickets", ticketId));
+    if (!snap.exists()) return null;
+    return serializeTicket(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `event_tickets/${ticketId}`);
+  }
+}
+
+export async function fetchMyEventTickets(): Promise<EventTicketItem[]> {
+  const user = auth.currentUser;
+  if (!user || !user.uid) return [];
+  try {
+    const snap = await getDocs(
+      query(collection(db, "event_tickets"), where("studentId", "==", user.uid), limit(100))
+    );
+    return snap.docs
+      .map((d) => serializeTicket(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, "event_tickets");
+  }
+}
+
+export async function uploadEventTicketProof(
+  ticketId: string,
+  payload: {
+    studentName?: string;
+    studentPhone?: string;
+    paymentMethod: string;
+    senderName: string;
+    senderBank: string;
+    transferDate: string;
+    notes: string;
+    fileName: string;
+    dataUrl: string;
+  }
+): Promise<{ ticket: EventTicketItem; message: string }> {
+  const user = requireSignedInUser();
+  let finalDataUrl = payload.dataUrl;
+  let finalMime: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+
+  if (/^data:image\/(jpeg|png|webp);base64,/i.test(payload.dataUrl)) {
+    const compressed = await compressImageDataUrl(payload.dataUrl, 1200, 420_000);
+    finalDataUrl = compressed.dataUrl;
+    finalMime = compressed.mime;
+  } else if (/^data:application\/pdf;base64,/i.test(payload.dataUrl)) {
+    if (payload.dataUrl.length > 820_000) {
+      throw new ApiError(
+        "Ukuran berkas PDF melebihi batas (maks. ~600 KB). Unggah foto atau tangkapan layar JPG/PNG.",
+        400
+      );
+    }
+    finalMime = "application/pdf";
+  } else {
+    throw new ApiError(
+      "Format bukti transfer tidak didukung. Gunakan JPG, PNG, WebP, atau PDF.",
+      400
+    );
+  }
+
+  try {
+    const ticketRef = doc(db, "event_tickets", ticketId);
+    const snap = await getDoc(ticketRef);
+    if (!snap.exists()) {
+      throw new ApiError("Data tiket event tidak ditemukan.", 404);
+    }
+    const existing = snap.data() as Record<string, unknown>;
+    const updatedName = (payload.studentName?.trim() || String(existing.studentName ?? "Peserta")).slice(0, 160);
+    const updatedPhone = (payload.studentPhone !== undefined ? payload.studentPhone.trim() : String(existing.studentPhone ?? "")).slice(0, 40);
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, "event_ticket_proofs", ticketId), {
+      ticketId,
+      studentId: user.uid,
+      mime: finalMime,
+      originalName: (payload.fileName || "bukti-tiket").slice(0, 200) || "bukti-tiket",
+      dataUrl: finalDataUrl,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(ticketRef, {
+      studentName: updatedName.length >= 2 ? updatedName : "Peserta",
+      studentPhone: updatedPhone,
+      paymentMethod: (payload.paymentMethod || "Transfer Bank").slice(0, 80),
+      senderName: payload.senderName.trim().slice(0, 160),
+      senderBank: payload.senderBank.trim().slice(0, 100),
+      transferDate: payload.transferDate.trim().slice(0, 40),
+      notes: payload.notes.trim().slice(0, 1000),
+      hasProof: true,
+      proofMime: finalMime,
+      proofOriginalName: (payload.fileName || "bukti-tiket").slice(0, 200),
+      status: "menunggu_verifikasi",
+      rejectionReason: "",
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    const updatedSnap = await getDoc(ticketRef);
+    return {
+      ticket: serializeTicket(updatedSnap.id, (updatedSnap.data() ?? {}) as Record<string, unknown>),
+      message: "Bukti pembayaran tiket berhasil dikirim. Menunggu verifikasi admin.",
+    };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    handleFirestoreError(error, OperationType.WRITE, `event_tickets/${ticketId}`);
+  }
+}
+
+export async function fetchUnlockedEventMeetingAccess(
+  eventId: string
+): Promise<EventMeetingAccess | null> {
+  if (!auth.currentUser) return null;
+  try {
+    const snap = await getDoc(doc(db, "event_meeting_access", eventId));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as Record<string, unknown>;
+    return {
+      eventId,
+      meetingPlatform: String(raw.meetingPlatform ?? "Zoom"),
+      meetingUrl: String(raw.meetingUrl ?? ""),
+      meetingPasscode: String(raw.meetingPasscode ?? ""),
+      accessInstructions: String(raw.accessInstructions ?? ""),
+      updatedAt: toIsoString(raw.updatedAt),
+    };
+  } catch {
+    // Expected if ticket not yet confirmed or access document not configured yet
+    return null;
+  }
+}
+
+export async function fetchAuthorizedEventTicketProofBlob(
+  ticketId: string
+): Promise<{ objectUrl: string; mime: string }> {
+  try {
+    const snap = await getDoc(doc(db, "event_ticket_proofs", ticketId));
+    if (!snap.exists()) {
+      throw new ApiError("Bukti pembayaran tiket tidak ditemukan.", 404);
+    }
+    const data = snap.data() as Record<string, unknown>;
+    const dataUrl = String(data.dataUrl ?? "");
+    const mime = String(data.mime ?? "image/jpeg");
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return {
+      objectUrl: URL.createObjectURL(blob),
+      mime,
+    };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    handleFirestoreError(error, OperationType.GET, `event_ticket_proofs/${ticketId}`);
+  }
+}
+
+// ---- Admin Event Ticketing & Check-In APIs ----
+export async function fetchAdminEventMeetingAccess(
+  eventId: string
+): Promise<EventMeetingAccess | null> {
+  try {
+    const snap = await getDoc(doc(db, "event_meeting_access", eventId));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as Record<string, unknown>;
+    return {
+      eventId,
+      meetingPlatform: String(raw.meetingPlatform ?? "Zoom"),
+      meetingUrl: String(raw.meetingUrl ?? ""),
+      meetingPasscode: String(raw.meetingPasscode ?? ""),
+      accessInstructions: String(raw.accessInstructions ?? ""),
+      updatedAt: toIsoString(raw.updatedAt),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `event_meeting_access/${eventId}`);
+  }
+}
+
+export async function saveAdminEventMeetingAccess(
+  eventId: string,
+  payload: {
+    meetingPlatform: string;
+    meetingUrl: string;
+    meetingPasscode: string;
+    accessInstructions: string;
+  }
+): Promise<void> {
+  try {
+    await setDoc(doc(db, "event_meeting_access", eventId), {
+      eventId,
+      meetingPlatform: payload.meetingPlatform.trim().slice(0, 40),
+      meetingUrl: payload.meetingUrl.trim().slice(0, 500),
+      meetingPasscode: payload.meetingPasscode.trim().slice(0, 100),
+      accessInstructions: payload.accessInstructions.trim().slice(0, 1000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `event_meeting_access/${eventId}`);
+  }
+}
+
+export async function fetchAdminEventTickets(eventId?: string): Promise<EventTicketItem[]> {
+  try {
+    const q = eventId
+      ? query(collection(db, "event_tickets"), where("eventId", "==", eventId), limit(300))
+      : query(collection(db, "event_tickets"), limit(300));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => serializeTicket(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, "event_tickets");
+  }
+}
+
+export async function reviewAdminEventTicket(
+  ticketId: string,
+  action: "approve" | "reject",
+  rejectionReason = ""
+): Promise<EventTicketItem> {
+  const user = requireSignedInUser();
+  try {
+    const ref = doc(db, "event_tickets", ticketId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new ApiError("Tiket event tidak ditemukan.", 404);
+
+    if (action === "reject" && !rejectionReason.trim()) {
+      throw new ApiError("Masukkan alasan penolakan pembayaran tiket.", 400);
+    }
+
+    const nowIso = new Date().toISOString();
+    await updateDoc(ref, {
+      status: action === "approve" ? "dikonfirmasi" : "ditolak",
+      rejectionReason: action === "reject" ? rejectionReason.trim().slice(0, 1000) : "",
+      reviewedBy: (user.email || "admin").slice(0, 160),
+      reviewedAt: nowIso,
+      updatedAt: serverTimestamp(),
+    });
+    const updated = await getDoc(ref);
+    return serializeTicket(updated.id, (updated.data() ?? {}) as Record<string, unknown>);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    handleFirestoreError(error, OperationType.UPDATE, `event_tickets/${ticketId}`);
+  }
+}
+
+export async function checkInAdminEventTicket(
+  ticketIdOrCode: string,
+  checkedIn: boolean
+): Promise<EventTicketItem> {
+  const user = requireSignedInUser();
+  const input = ticketIdOrCode.trim();
+  if (!input) {
+    throw new ApiError("Masukkan kode tiket atau pilih tiket peserta.", 400);
+  }
+
+  try {
+    let ticketDoc = await getDoc(doc(db, "event_tickets", input));
+    if (!ticketDoc.exists()) {
+      const normalizedCode = input.toUpperCase();
+      const qSnap = await getDocs(
+        query(collection(db, "event_tickets"), where("ticketCode", "==", normalizedCode), limit(1))
+      );
+      if (!qSnap.empty) {
+        ticketDoc = qSnap.docs[0];
+      }
+    }
+
+    if (!ticketDoc.exists()) {
+      throw new ApiError(`Tiket dengan kode "${input}" tidak ditemukan.`, 404);
+    }
+
+    const ticket = serializeTicket(ticketDoc.id, ticketDoc.data() as Record<string, unknown>);
+    if (checkedIn && ticket.status !== "dikonfirmasi") {
+      throw new ApiError(
+        `Tiket ${ticket.ticketCode} belum terkonfirmasi (status: ${ticket.status}). Verifikasi pembayaran terlebih dahulu.`,
+        400
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    await updateDoc(doc(db, "event_tickets", ticket.id), {
+      checkedInAt: checkedIn ? nowIso : null,
+      checkedInBy: checkedIn ? (user.email || "admin").slice(0, 160) : null,
+      updatedAt: serverTimestamp(),
+    });
+
+    const refreshed = await getDoc(doc(db, "event_tickets", ticket.id));
+    return serializeTicket(refreshed.id, (refreshed.data() ?? {}) as Record<string, unknown>);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    handleFirestoreError(error, OperationType.UPDATE, `event_tickets/${input}`);
+  }
+}
+
+// ---- Digital Participant Card (QR Pass) Renderer & Exporter ----
+export function getTicketStatusMeta(status: EventTicketStatus | string) {
+  switch (status) {
+    case "dikonfirmasi":
+      return { label: "Terkonfirmasi", className: "text-emerald-700" };
+    case "menunggu_verifikasi":
+      return { label: "Menunggu Verifikasi", className: "text-amber-700" };
+    case "ditolak":
+      return { label: "Pembayaran Ditolak", className: "text-red-700" };
+    default:
+      return { label: "Menunggu Pembayaran", className: "text-slate-700" };
+  }
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const candidate = line ? `${line} ${w}` : w;
+    if (ctx.measureText(candidate).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+      if (lines.length >= maxLines) break;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line && lines.length < maxLines) {
+    lines.push(line);
+  }
+  return lines;
+}
+
+export async function renderEventTicketCardToCanvas(
+  canvas: HTMLCanvasElement,
+  ticket: EventTicketItem,
+  offlineCheckInNote?: string
+): Promise<void> {
+  const w = 1280;
+  const h = 720;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  // Background
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(0, 0, w, h);
+
+  // Outer card frame
+  drawRoundedRect(ctx, 24, 24, w - 48, h - 48, 28);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.stroke();
+
+  // Left emerald brand accent panel header
+  ctx.save();
+  drawRoundedRect(ctx, 24, 24, w - 48, 136, 28);
+  ctx.clip();
+  ctx.fillStyle = "#022c22";
+  ctx.fillRect(24, 24, w - 48, 136);
+  ctx.restore();
+  // Square bottom edge of header
+  ctx.fillStyle = "#022c22";
+  ctx.fillRect(24, 120, w - 48, 40);
+
+  // Header copy
+  ctx.fillStyle = "#34d399";
+  ctx.font = "700 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("KARTU PESERTA DIGITAL · REGISTRASI ULANG EVENT", 64, 72);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 30px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("PT ARIDEV STUDIO CREATIVE", 64, 120);
+
+  // Format badge top right
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#a7f3d0";
+  ctx.font = "700 18px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.fillText(`FORMAT: ${ticket.eventFormat.toUpperCase()}`, w - 64, 72);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 22px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.fillText(ticket.ticketCode, w - 64, 118);
+
+  // Vertical perforation divider before QR zone
+  const splitX = 870;
+  ctx.save();
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(splitX, 184);
+  ctx.lineTo(splitX, h - 52);
+  ctx.stroke();
+  ctx.restore();
+
+  // Event Title & Meta (Left Body)
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#047857";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("NAMA KEGIATAN", 64, 212);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 28px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const titleLines = wrapLines(ctx, ticket.eventTitle, splitX - 110, 2);
+  let curY = 250;
+  for (const line of titleLines) {
+    ctx.fillText(line, 64, curY);
+    curY += 36;
+  }
+
+  // Schedule & Location
+  const infoY = 342;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("JADWAL PELAKSANAAN", 64, infoY);
+  ctx.fillText("LOKASI KEGIATAN", 440, infoY);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "700 19px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.fillText(
+    `${ticket.eventDate}${ticket.eventTime ? ` · ${ticket.eventTime}` : ""}`,
+    64,
+    infoY + 28
+  );
+
+  ctx.font = "600 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const locLines = wrapLines(ctx, ticket.eventLocation || "Sukabumi", 380, 2);
+  locLines.forEach((l, i) => {
+    ctx.fillText(l, 440, infoY + 28 + i * 24);
+  });
+
+  // Divider
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(64, 434);
+  ctx.lineTo(splitX - 40, 434);
+  ctx.stroke();
+
+  // Participant Details
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("NAMA PESERTA", 64, 472);
+  ctx.fillText("EMAIL TERDAFTAR", 440, 472);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 26px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(ticket.studentName.slice(0, 34), 64, 506);
+
+  ctx.font = "500 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillStyle = "#334155";
+  ctx.fillText(ticket.studentEmail.slice(0, 40), 440, 504);
+
+  // Check-in & Ticket Status Footer
+  drawRoundedRect(ctx, 64, 548, splitX - 104, 108, 16);
+  ctx.fillStyle = ticket.checkedInAt ? "#ecfdf5" : "#f8fafc";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = ticket.checkedInAt ? "#6ee7b7" : "#e2e8f0";
+  ctx.stroke();
+
+  ctx.fillStyle = ticket.checkedInAt ? "#065f46" : "#0f172a";
+  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(
+    ticket.checkedInAt
+      ? "STATUS: SUDAH REGISTRASI ULANG (HADIR)"
+      : "INSTRUKSI REGISTRASI ULANG DI LOKASI",
+    86,
+    584
+  );
+
+  ctx.fillStyle = "#475569";
+  ctx.font = "500 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const noteText = ticket.checkedInAt
+    ? `Terverifikasi hadir pada ${new Date(ticket.checkedInAt).toLocaleString("id-ID")}`
+    : offlineCheckInNote?.trim() ||
+      "Tunjukkan QR Code atau kode tiket kepada panitia di meja registrasi ulang.";
+  const noteLines = wrapLines(ctx, noteText, splitX - 150, 2);
+  noteLines.forEach((l, i) => {
+    ctx.fillText(l, 86, 614 + i * 21);
+  });
+
+  // Right Side: QR Code Box
+  const qrBoxSize = 270;
+  const qrCenterX = splitX + (w - 24 - splitX) / 2;
+  const qrLeft = qrCenterX - qrBoxSize / 2;
+  const qrTop = 212;
+
+  drawRoundedRect(ctx, qrLeft - 14, qrTop - 14, qrBoxSize + 28, qrBoxSize + 28, 20);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.stroke();
+
+  const qrCanvas = document.createElement("canvas");
+  await QRCode.toCanvas(qrCanvas, ticket.ticketCode, {
+    width: qrBoxSize,
+    margin: 1,
+    color: { dark: "#022c22", light: "#ffffff" },
+  });
+  ctx.drawImage(qrCanvas, qrLeft, qrTop, qrBoxSize, qrBoxSize);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("KODE TIKET PESERTA", qrCenterX, qrTop + qrBoxSize + 44);
+
+  ctx.fillStyle = "#022c22";
+  ctx.font = "800 32px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.fillText(ticket.ticketCode, qrCenterX, qrTop + qrBoxSize + 84);
+
+  ctx.fillStyle = "#047857";
+  ctx.font = "700 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("SCAN / SEBUTKAN KODE SAAT CHECK-IN", qrCenterX, qrTop + qrBoxSize + 118);
+}
+
+export async function generateEventTicketQrDataUrl(ticketCode: string): Promise<string> {
+  return QRCode.toDataURL(ticketCode, {
+    width: 240,
+    margin: 1,
+    color: { dark: "#022c22", light: "#ffffff" },
+  });
+}
+
+export async function downloadEventTicketCardPng(
+  ticket: EventTicketItem,
+  offlineCheckInNote?: string
+): Promise<void> {
+  const canvas = document.createElement("canvas");
+  await renderEventTicketCardToCanvas(canvas, ticket, offlineCheckInNote);
+  const url = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Kartu-Peserta-${ticket.ticketCode}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+export async function downloadEventTicketCardPdf(
+  ticket: EventTicketItem,
+  offlineCheckInNote?: string
+): Promise<void> {
+  const canvas = document.createElement("canvas");
+  await renderEventTicketCardToCanvas(canvas, ticket, offlineCheckInNote);
+  const imgData = canvas.toDataURL("image/jpeg", 0.94);
+
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a5",
+  });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  pdf.addImage(imgData, "JPEG", 0, 0, pageW, pageH, undefined, "FAST");
+  pdf.save(`Kartu-Peserta-${ticket.ticketCode}.pdf`);
+}

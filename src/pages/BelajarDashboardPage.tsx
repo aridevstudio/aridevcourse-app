@@ -8,14 +8,18 @@ import {
   Clock,
   Copy,
   CreditCard,
+  ExternalLink,
   Eye,
   FileUp,
   LogOut,
   Play,
+  QrCode,
   Receipt,
   Save,
   Star,
+  Ticket,
   User,
+  Video,
   X,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -26,6 +30,8 @@ import {
   StarRatingDisplay,
 } from "../components/belajar/CourseReviewModal";
 import { ProofPreviewModal } from "../components/belajar/ProofPreviewModal";
+import { EventTicketCardModal } from "../components/event/EventTicketCardModal";
+import { EventTicketProofModal } from "../components/event/EventTicketProofModal";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import {
   fetchBelajarPaymentInfo,
@@ -38,10 +44,17 @@ import {
   type BelajarPaymentInfo,
   type BelajarPaymentItem,
 } from "../lib/belajarApi";
+import {
+  fetchMyEventTickets,
+  fetchUnlockedEventMeetingAccess,
+  getTicketStatusMeta,
+  type EventMeetingAccess,
+  type EventTicketItem,
+} from "../lib/eventTicketApi";
 import { usePageSeo } from "../lib/seo";
 import { formatRupiah } from "../lib/utils";
 
-type DashboardTab = "kelas" | "pembayaran" | "sertifikat" | "profil";
+type DashboardTab = "kelas" | "tiket" | "pembayaran" | "sertifikat" | "profil";
 
 function formatDateId(iso: string): string {
   if (!iso) return "-";
@@ -82,12 +95,17 @@ export function BelajarDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab") as DashboardTab | null;
   const activeTab: DashboardTab =
-    tabParam && ["kelas", "pembayaran", "sertifikat", "profil"].includes(tabParam)
+    tabParam && ["kelas", "tiket", "pembayaran", "sertifikat", "profil"].includes(tabParam)
       ? tabParam
       : "kelas";
 
   const [enrollments, setEnrollments] = useState<BelajarMyEnrollmentItem[]>([]);
   const [payments, setPayments] = useState<BelajarPaymentItem[]>([]);
+  const [eventTickets, setEventTickets] = useState<EventTicketItem[]>([]);
+  const [ticketMeetingMap, setTicketMeetingMap] = useState<Record<string, EventMeetingAccess | null>>({});
+  const [ticketProofTarget, setTicketProofTarget] = useState<EventTicketItem | null>(null);
+  const [ticketCardTarget, setTicketCardTarget] = useState<EventTicketItem | null>(null);
+  const [previewTicketProof, setPreviewTicketProof] = useState<EventTicketItem | null>(null);
   const [paymentInfo, setPaymentInfo] = useState<BelajarPaymentInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,14 +152,35 @@ export function BelajarDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [enrRes, payRes, infoRes] = await Promise.all([
+      const [enrRes, payRes, infoRes, ticketsRes] = await Promise.all([
         fetchMyBelajarEnrollments(token),
         fetchMyBelajarPayments(token),
         fetchBelajarPaymentInfo(),
+        fetchMyEventTickets().catch(() => [] as EventTicketItem[]),
       ]);
       setEnrollments(enrRes.items);
       setPayments(payRes.items);
       setPaymentInfo(infoRes.item);
+      setEventTickets(ticketsRes);
+
+      const confirmedOnline = ticketsRes.filter(
+        (t) =>
+          t.status === "dikonfirmasi" &&
+          (t.eventFormat === "Online" || t.eventFormat === "Hybrid")
+      );
+      if (confirmedOnline.length > 0) {
+        const entries = await Promise.all(
+          confirmedOnline.map(async (t) => [
+            t.eventId,
+            await fetchUnlockedEventMeetingAccess(t.eventId),
+          ] as const)
+        );
+        const map: Record<string, EventMeetingAccess | null> = {};
+        for (const [eid, acc] of entries) map[eid] = acc;
+        setTicketMeetingMap(map);
+      } else {
+        setTicketMeetingMap({});
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Gagal memuat data dashboard siswa."
@@ -157,6 +196,8 @@ export function BelajarDashboardPage() {
     } else {
       setEnrollments([]);
       setPayments([]);
+      setEventTickets([]);
+      setTicketMeetingMap({});
     }
   }, [token, loadDashboard]);
 
@@ -371,11 +412,17 @@ export function BelajarDashboardPage() {
           </div>
 
           {/* Summary Row */}
-          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-white/10 pt-5 text-xs sm:max-w-lg">
+          <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5 text-xs sm:max-w-2xl sm:grid-cols-4">
             <div>
               <p className="text-slate-400">Kelas Aktif</p>
               <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
                 {activeCount}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-400">Tiket Event</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
+                {eventTickets.length}
               </p>
             </div>
             <div>
@@ -403,6 +450,7 @@ export function BelajarDashboardPage() {
         >
           {[
             { id: "kelas" as DashboardTab, label: `Kelas Saya (${enrollments.length})`, icon: BookOpen },
+            { id: "tiket" as DashboardTab, label: `Tiket Event (${eventTickets.length})`, icon: Ticket },
             { id: "pembayaran" as DashboardTab, label: `Riwayat Pembayaran (${payments.length})`, icon: Receipt },
             { id: "sertifikat" as DashboardTab, label: `Sertifikat (${certificates.length})`, icon: Award },
             { id: "profil" as DashboardTab, label: "Profil Akun", icon: User },
@@ -638,6 +686,158 @@ export function BelajarDashboardPage() {
                                   </button>
                                 )}
                               </div>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB: TIKET EVENT */}
+            {activeTab === "tiket" && (
+              <div>
+                {eventTickets.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+                    <Ticket className="mx-auto h-9 w-9 text-slate-300" aria-hidden="true" />
+                    <p className="mt-3 text-base font-bold text-slate-900">
+                      Belum Ada Tiket Event
+                    </p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Daftar seminar, webinar, atau workshop untuk mendapatkan link Zoom/Google Meet atau Kartu Peserta Digital.
+                    </p>
+                    <Link
+                      to="/event"
+                      className="mt-5 inline-flex rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
+                    >
+                      Lihat Jadwal Event
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="grid gap-5 md:grid-cols-2">
+                    {eventTickets.map((t) => {
+                      const stMeta = getTicketStatusMeta(t.status);
+                      const isOnline = t.eventFormat === "Online" || t.eventFormat === "Hybrid";
+                      const isOffline = t.eventFormat === "Offline" || t.eventFormat === "Hybrid";
+                      const mAccess = ticketMeetingMap[t.eventId];
+                      const meetingUrl =
+                        mAccess?.meetingUrl && isSafeDisplayUrl(mAccess.meetingUrl)
+                          ? mAccess.meetingUrl
+                          : "";
+
+                      return (
+                        <article
+                          key={t.id}
+                          className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-mono font-bold text-slate-900">
+                                {t.ticketCode}
+                              </span>
+                              <span className={`font-bold ${stMeta.className}`}>
+                                {stMeta.label}
+                              </span>
+                            </div>
+
+                            <h3 className="mt-2 text-base font-bold text-slate-900">
+                              <Link
+                                to={t.eventSlug ? `/event/${t.eventSlug}` : "/event"}
+                                className="hover:text-brand-700"
+                              >
+                                {t.eventTitle}
+                              </Link>
+                            </h3>
+
+                            <p className="mt-1 text-xs text-slate-600">
+                              {t.eventFormat} ·{" "}
+                              <span className="font-mono tabular-nums">
+                                {t.eventDate}
+                                {t.eventTime ? ` (${t.eventTime})` : ""}
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">{t.eventLocation}</p>
+
+                            {t.status === "ditolak" && t.rejectionReason && (
+                              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                                <strong>Alasan ditolak:</strong> {t.rejectionReason}
+                              </div>
+                            )}
+
+                            {t.status === "dikonfirmasi" && isOnline && (
+                              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
+                                <div className="flex items-center gap-1.5 font-bold text-emerald-950">
+                                  <Video className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                                  <span>
+                                    Akses Meeting ({mAccess?.meetingPlatform || "Zoom / Google Meet"})
+                                  </span>
+                                </div>
+                                {meetingUrl ? (
+                                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <a
+                                      href={meetingUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                                    >
+                                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>Buka Link Meeting</span>
+                                    </a>
+                                    {mAccess?.meetingPasscode && (
+                                      <span className="font-mono text-[11px] text-slate-700">
+                                        Passcode: <strong>{mAccess.meetingPasscode}</strong>
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <p className="mt-1 text-[11px] text-emerald-900">
+                                    Link meeting belum dibagikan oleh panitia.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                            <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                              {t.amount <= 0 ? "Gratis" : formatRupiah(t.amount)}
+                            </span>
+
+                            <div className="flex flex-wrap gap-2">
+                              {t.hasProof && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewTicketProof(t)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                >
+                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Lihat Bukti</span>
+                                </button>
+                              )}
+                              {(t.status === "menunggu_pembayaran" || t.status === "ditolak") && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTicketProofTarget(t)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                                >
+                                  <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>{t.status === "ditolak" ? "Upload Ulang" : "Upload Bukti"}</span>
+                                </button>
+                              )}
+                              {t.status === "dikonfirmasi" && isOffline && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTicketCardTarget(t)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-brand-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-900"
+                                >
+                                  <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>
+                                    {t.checkedInAt ? "Kartu Peserta (Hadir)" : "Kartu Peserta Digital"}
+                                  </span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         </article>
@@ -1168,6 +1368,38 @@ export function BelajarDashboardPage() {
             void loadDashboard();
           }}
           onClose={() => setReviewTarget(null)}
+        />
+      )}
+
+      {/* EVENT TICKET PROOF UPLOAD MODAL */}
+      {ticketProofTarget && (
+        <EventTicketProofModal
+          ticket={ticketProofTarget}
+          onSuccess={(_updated, message) => {
+            setTicketProofTarget(null);
+            notify(message);
+            void loadDashboard();
+          }}
+          onClose={() => setTicketProofTarget(null)}
+        />
+      )}
+
+      {/* EVENT TICKET PROOF PREVIEW MODAL */}
+      {previewTicketProof && (
+        <ProofPreviewModal
+          url={`event-ticket-proof://${encodeURIComponent(previewTicketProof.id)}`}
+          token={token}
+          title={`Bukti Pembayaran ${previewTicketProof.ticketCode}`}
+          subtitle={`${previewTicketProof.eventTitle} · ${formatRupiah(previewTicketProof.amount)}`}
+          onClose={() => setPreviewTicketProof(null)}
+        />
+      )}
+
+      {/* DIGITAL PARTICIPANT CARD MODAL */}
+      {ticketCardTarget && (
+        <EventTicketCardModal
+          ticket={ticketCardTarget}
+          onClose={() => setTicketCardTarget(null)}
         />
       )}
     </div>

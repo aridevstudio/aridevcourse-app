@@ -94,6 +94,10 @@
         "registrationDeadline": { "type": "string", "maxLength": 60 },
         "registrationUrl": { "type": "string", "maxLength": 500 },
         "meetingUrl": { "type": "string", "maxLength": 500 },
+        "ticketPrice": { "type": "number" },
+        "ticketQuota": { "type": "number" },
+        "meetingPlatform": { "type": "string", "maxLength": 40 },
+        "offlineCheckInNote": { "type": "string", "maxLength": 500 },
         "requirements": { "type": "array" },
         "agenda": { "type": "array" },
         "status": { "type": "string", "maxLength": 40 },
@@ -379,6 +383,72 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "courseId", "studentId", "studentName", "rating", "comment", "isPublished", "createdAt", "updatedAt"]
+    },
+    "EventMeetingAccess": {
+      "title": "EventMeetingAccess",
+      "description": "Protected online meeting link (Zoom/Google Meet) unlocked only after ticket confirmation.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128 },
+        "meetingPlatform": { "type": "string", "maxLength": 40 },
+        "meetingUrl": { "type": "string", "maxLength": 500 },
+        "meetingPasscode": { "type": "string", "maxLength": 100 },
+        "accessInstructions": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "meetingPlatform", "meetingUrl", "meetingPasscode", "accessInstructions", "updatedAt"]
+    },
+    "EventTicket": {
+      "title": "EventTicket",
+      "description": "Event ticket purchase and attendance check-in record keyed by {studentId}__{eventId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260 },
+        "ticketCode": { "type": "string", "maxLength": 40 },
+        "eventId": { "type": "string", "maxLength": 128 },
+        "eventSlug": { "type": "string", "maxLength": 140 },
+        "eventTitle": { "type": "string", "maxLength": 200 },
+        "eventFormat": { "type": "string", "maxLength": 40 },
+        "eventDate": { "type": "string", "maxLength": 60 },
+        "eventTime": { "type": "string", "maxLength": 60 },
+        "eventLocation": { "type": "string", "maxLength": 200 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "studentEmail": { "type": "string", "maxLength": 200 },
+        "studentPhone": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "senderName": { "type": "string", "maxLength": 160 },
+        "senderBank": { "type": "string", "maxLength": 100 },
+        "transferDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "hasProof": { "type": "boolean" },
+        "proofMime": { "type": "string", "maxLength": 80 },
+        "proofOriginalName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["menunggu_pembayaran", "menunggu_verifikasi", "dikonfirmasi", "ditolak"] },
+        "rejectionReason": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "reviewedAt": { "type": "string", "maxLength": 60 },
+        "checkedInAt": { "type": "string", "maxLength": 60 },
+        "checkedInBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketCode", "eventId", "eventTitle", "studentId", "studentName", "studentEmail", "amount", "hasProof", "status", "createdAt", "updatedAt"]
+    },
+    "EventTicketProof": {
+      "title": "EventTicketProof",
+      "description": "Private event ticket transfer proof payload (owner or admin get only; no list).",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "maxLength": 260 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "mime": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"] },
+        "originalName": { "type": "string", "maxLength": 200 },
+        "dataUrl": { "type": "string", "maxLength": 900000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "studentId", "mime", "originalName", "dataUrl", "updatedAt"]
     }
   },
   "firestore": {
@@ -397,6 +467,18 @@
     "/events/{eventId}": {
       "schema": { "$ref": "#/entities/EventItem" },
       "description": "Public events and workshops."
+    },
+    "/event_meeting_access/{eventId}": {
+      "schema": { "$ref": "#/entities/EventMeetingAccess" },
+      "description": "Protected online meeting link unlocked for confirmed event ticket holders."
+    },
+    "/event_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/EventTicket" },
+      "description": "Event ticket orders, statuses, and offline check-in timestamps."
+    },
+    "/event_ticket_proofs/{ticketId}": {
+      "schema": { "$ref": "#/entities/EventTicketProof" },
+      "description": "Private event ticket payment proof files."
     },
     "/mentors/{mentorId}": {
       "schema": { "$ref": "#/entities/Mentor" },

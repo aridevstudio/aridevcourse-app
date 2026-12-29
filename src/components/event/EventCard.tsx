@@ -1,7 +1,8 @@
-import { ArrowRight, Calendar, CheckCircle2, Clock, Lock, MapPin } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, Clock, Lock, MapPin, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { EventItem } from "../../types/event";
-import { formatTanggalIndonesia, getEventStatusLabel } from "../../lib/utils";
+import { getEventTicketPriceValue } from "../../lib/eventTicketApi";
+import { formatRupiah, formatTanggalIndonesia, getEventStatusLabel } from "../../lib/utils";
 import { ArtworkThumbnail } from "../shared/ArtworkThumbnail";
 
 interface EventCardProps {
@@ -10,6 +11,7 @@ interface EventCardProps {
 
 export function EventCard({ event }: EventCardProps) {
   const statusMeta = getEventStatusLabel(event.status);
+  const ticketPrice = getEventTicketPriceValue(event);
 
   const StatusIcon =
     event.status === "open"
@@ -80,6 +82,14 @@ export function EventCard({ event }: EventCardProps) {
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             <span className="line-clamp-2">{event.location}</span>
           </div>
+          {(event.status === "open" || event.status === "upcoming") && (
+            <div className="flex items-center gap-2 pt-0.5">
+              <Ticket className="h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden="true" />
+              <span className="font-mono font-semibold text-brand-800 tabular-nums">
+                {ticketPrice <= 0 ? "Tiket Gratis" : `Tiket ${formatRupiah(ticketPrice)}`}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-5 border-t border-slate-100 pt-4">
