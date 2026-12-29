@@ -52,6 +52,7 @@ import {
   type BelajarLesson,
 } from "../lib/belajarApi";
 import { usePageSeo } from "../lib/seo";
+import { isSafeHttpUrl } from "../lib/urlSafety";
 import { formatRupiah } from "../lib/utils";
 
 type PlayerTab = "summary" | "resources" | "notes" | "discussion" | "reviews";
@@ -688,7 +689,7 @@ export function BelajarPlayerPage() {
                   ) : (
                     <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
                       {lesson.resources.map((res) =>
-                        isSafeDisplayUrl(res.url) ? (
+                        isSafeHttpUrl(res.url) ? (
                           <li key={`${res.title}-${res.url}`}>
                             <a
                               href={res.url}

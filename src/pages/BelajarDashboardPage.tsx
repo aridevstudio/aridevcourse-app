@@ -54,6 +54,7 @@ import {
   type EventTicketItem,
 } from "../lib/eventTicketApi";
 import { usePageSeo } from "../lib/seo";
+import { isSafeHttpUrl } from "../lib/urlSafety";
 import { formatRupiah } from "../lib/utils";
 
 type DashboardTab = "kelas" | "tiket" | "pembayaran" | "sertifikat" | "profil";
@@ -721,11 +722,11 @@ export function BelajarDashboardPage() {
                       const isOffline = t.eventFormat === "Offline" || t.eventFormat === "Hybrid";
                       const mAccess = ticketMeetingMap[t.eventId];
                       const meetingUrl =
-                        mAccess?.meetingUrl && isSafeDisplayUrl(mAccess.meetingUrl)
+                        mAccess?.meetingUrl && isSafeHttpUrl(mAccess.meetingUrl)
                           ? mAccess.meetingUrl
                           : "";
                       const mapsUrl =
-                        mAccess?.googleMapsUrl && isSafeDisplayUrl(mAccess.googleMapsUrl)
+                        mAccess?.googleMapsUrl && isSafeHttpUrl(mAccess.googleMapsUrl)
                           ? mAccess.googleMapsUrl
                           : "";
 

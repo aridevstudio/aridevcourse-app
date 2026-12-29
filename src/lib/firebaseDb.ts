@@ -8,6 +8,7 @@ import {
   getFirestore,
 } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
+import { csprngAlnum } from "./urlSafety";
 
 const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -102,7 +103,7 @@ export function generateSafeId(prefix: string): string {
   const rand =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
-      : Math.random().toString(36).slice(2, 14) + Date.now().toString(36);
+      : csprngAlnum(16, "abcdefghijklmnopqrstuvwxyz0123456789");
   return `${prefix}-${rand}`.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120);
 }
 

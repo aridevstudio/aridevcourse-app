@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import dotenv from "dotenv";
 import express, { type Request, type Response } from "express";
@@ -38,11 +39,32 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === "production";
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
-// Simple in-memory rate limiter for auth & public form submissions
+// Bounded in-memory rate limiter for auth & public form submissions
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+const MAX_RATE_LIMIT_KEYS = 5000;
+
+function pruneRateLimitStore(now: number): void {
+  for (const [k, v] of rateLimitStore) {
+    if (v.resetAt < now) {
+      rateLimitStore.delete(k);
+    }
+  }
+  if (rateLimitStore.size > MAX_RATE_LIMIT_KEYS) {
+    const excess = rateLimitStore.size - MAX_RATE_LIMIT_KEYS;
+    let removed = 0;
+    for (const k of rateLimitStore.keys()) {
+      rateLimitStore.delete(k);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
+}
 
 function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
   const now = Date.now();
+  if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+    pruneRateLimitStore(now);
+  }
   const entry = rateLimitStore.get(key);
   if (!entry || entry.resetAt < now) {
     rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
@@ -54,9 +76,14 @@ function checkRateLimit(key: string, maxRequests: number, windowMs: number): boo
 }
 
 function getClientIp(req: Request): string {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
+  if (process.env.TRUST_PROXY === "true") {
+    const forwarded = req.headers["x-forwarded-for"];
+    if (typeof forwarded === "string" && forwarded.trim()) {
+      const candidate = forwarded.split(",")[0].trim();
+      if (net.isIP(candidate) > 0) {
+        return candidate;
+      }
+    }
   }
   return req.socket.remoteAddress || "unknown";
 }
@@ -267,6 +294,35 @@ function sanitizeAgenda(
     .slice(0, 30);
 }
 
+function sanitizeGalleryPhotos(
+  raw: unknown,
+  fallbackTitle: string
+): { src: string; webSrc: string; alt: string; caption: string; orientation: "landscape" | "portrait" }[] {
+  if (!Array.isArray(raw)) return [];
+  const out: {
+    src: string;
+    webSrc: string;
+    alt: string;
+    caption: string;
+    orientation: "landscape" | "portrait";
+  }[] = [];
+  for (const item of raw.slice(0, 30)) {
+    const obj = (item ?? {}) as Record<string, unknown>;
+    const src = cleanString(obj.src, 500);
+    if (!src || !isSafeMediaUrl(src)) continue;
+    const rawWebSrc = cleanString(obj.webSrc, 500);
+    const webSrc = rawWebSrc && isSafeMediaUrl(rawWebSrc) ? rawWebSrc : src;
+    out.push({
+      src,
+      webSrc,
+      alt: cleanString(obj.alt, 300) || fallbackTitle,
+      caption: cleanString(obj.caption, 500),
+      orientation: obj.orientation === "portrait" ? "portrait" : "landscape",
+    });
+  }
+  return out;
+}
+
 const VALID_LEARNING_FORMATS = new Set(["Online", "Offline", "Hybrid"]);
 const VALID_LEVELS = new Set(["Beginner", "Intermediate", "Advanced"]);
 const VALID_EVENT_STATUS = new Set(["upcoming", "open", "closed", "completed"]);
@@ -294,6 +350,11 @@ async function startServer() {
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    if (IS_PROD) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     next();
   });
 
@@ -314,7 +375,12 @@ async function startServer() {
     "/assets/uploads",
     express.static(UPLOAD_DIR, {
       fallthrough: true,
+      dotfiles: "deny",
       maxAge: "7d",
+      setHeaders: (res) => {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'");
+      },
     })
   );
 
@@ -480,6 +546,13 @@ async function startServer() {
     const identifier = cleanString(req.body?.identifier, 160).toLowerCase();
     const password = typeof req.body?.password === "string" ? req.body.password : "";
 
+    if (identifier && !checkRateLimit(`login-id:${identifier}`, 10, 15 * 60 * 1000)) {
+      res.status(429).json({
+        error: "Terlalu banyak percobaan masuk untuk akun ini. Coba kembali dalam beberapa menit.",
+      });
+      return;
+    }
+
     if (!password) {
       res.status(400).json({ error: "Kata sandi wajib diisi." });
       return;
@@ -497,13 +570,17 @@ async function startServer() {
       return;
     }
 
+    if (!identifier) {
+      res.status(400).json({ error: "Username atau email admin wajib diisi." });
+      return;
+    }
+
     // 2. Check database-stored admin account(s)
     const admins = db
       .prepare("SELECT id, username, email, password_hash FROM admins")
       .all() as { id: string; username: string; email: string; password_hash: string }[];
 
     const matchedAdmin = admins.find((row) => {
-      if (!identifier) return true;
       return (
         row.username.toLowerCase() === identifier ||
         row.email.toLowerCase() === identifier
@@ -1088,7 +1165,7 @@ async function startServer() {
       status,
       cleanString(body.speaker, 200) || null,
       cleanString(body.collaborators, 300) || null,
-      JSON.stringify(Array.isArray(body.galleryPhotos) ? body.galleryPhotos : []),
+      JSON.stringify(sanitizeGalleryPhotos(body.galleryPhotos, title)),
       body.isPublished === false ? 0 : 1,
       body.isSampleEvent ? 1 : 0,
       cleanString(seoObj.title, 160) || `${title} | ARIDEV STUDIO`,
@@ -1174,7 +1251,7 @@ async function startServer() {
       cleanString(body.collaborators, 300) || null,
       JSON.stringify(
         Array.isArray(body.galleryPhotos)
-          ? body.galleryPhotos
+          ? sanitizeGalleryPhotos(body.galleryPhotos, title)
           : safeJsonParse(existing.gallery_photos_json, [])
       ),
       body.isPublished === false ? 0 : 1,

@@ -18,6 +18,13 @@ import {
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, OperationType } from "./firebaseDb";
 import { formatReadableError } from "./api";
+import {
+  isSafeHttpUrl,
+  isSafeObjectKey,
+  sanitizeHttpUrl,
+  sanitizeMediaUrl,
+  stripUnsafeDeep,
+} from "./urlSafety";
 
 export const BACKUP_SCHEMA_VERSION = 2;
 const LAST_BACKUP_STORAGE_KEY = "aridev_last_firestore_backup_meta";
@@ -329,23 +336,13 @@ function saveLastBackupMeta(meta: LastBackupMeta): void {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 function stripUndefinedDeep<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
-  }
-  if (isPlainObject(value)) {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (v !== undefined) {
-        out[k] = stripUndefinedDeep(v);
-      }
-    }
-    return out as T;
-  }
-  return value;
+  return stripUnsafeDeep(value);
 }
 
 function serializeValue(val: unknown): unknown {
@@ -698,7 +695,7 @@ export async function parseAndValidateBackupFile(file: File): Promise<ParsedBack
         invalidCount++;
         continue;
       }
-      validDocs.push({ ...item, _docId: docId });
+      validDocs.push(stripUnsafeDeep({ ...item, _docId: docId }));
     }
 
     if (invalidCount > 0) {
@@ -739,7 +736,7 @@ export async function parseAndValidateBackupFile(file: File): Promise<ParsedBack
 function pickFields(source: Record<string, unknown>, keys: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const k of keys) {
-    if (k in source && source[k] !== undefined) {
+    if (isSafeObjectKey(k) && Object.prototype.hasOwnProperty.call(source, k) && source[k] !== undefined) {
       out[k] = source[k];
     }
   }
@@ -779,9 +776,19 @@ function normalizeDocForWrite(
     }
 
     case "site_settings": {
+      const inner = isPlainObject(cleaned.data) ? stripUnsafeDeep(cleaned.data) : {};
+      if (docId === "company_profile") {
+        if ("websiteUrl" in inner) inner.websiteUrl = sanitizeHttpUrl(inner.websiteUrl, 500);
+        if ("instagram" in inner) inner.instagram = sanitizeHttpUrl(inner.instagram, 300);
+        if ("linkedin" in inner) inner.linkedin = sanitizeHttpUrl(inner.linkedin, 300);
+        if ("youtube" in inner) inner.youtube = sanitizeHttpUrl(inner.youtube, 300);
+        if ("github" in inner) inner.github = sanitizeHttpUrl(inner.github, 300);
+      } else if (docId === "belajar_payment_info") {
+        if ("qrisImageUrl" in inner) inner.qrisImageUrl = sanitizeMediaUrl(inner.qrisImageUrl, 600000);
+      }
       const data: Record<string, unknown> = {
         key: docId,
-        data: isPlainObject(cleaned.data) ? cleaned.data : {},
+        data: inner,
         updatedAt: serverTimestamp(),
       };
       return isExisting ? { kind: "update", data } : { kind: "create", data };
@@ -833,7 +840,7 @@ function normalizeDocForWrite(
         fullName: String(cleaned.fullName ?? "").slice(0, 160) || "Siswa",
         email: String(cleaned.email ?? "").slice(0, 200) || "siswa@aridevstudio.com",
         phone: String(cleaned.phone ?? "").slice(0, 40),
-        avatarUrl: String(cleaned.avatarUrl ?? "").slice(0, 600),
+        avatarUrl: sanitizeMediaUrl(cleaned.avatarUrl, 600),
         authProvider,
         isActive: cleaned.isActive !== false,
       };
@@ -875,12 +882,24 @@ function normalizeDocForWrite(
     }
 
     case "belajar_lesson_media": {
+      const resources = Array.isArray(cleaned.resources)
+        ? cleaned.resources
+            .slice(0, 20)
+            .map((r) => {
+              const obj = isPlainObject(r) ? r : {};
+              return {
+                title: String(obj.title ?? "").trim().slice(0, 120),
+                url: sanitizeHttpUrl(obj.url, 500),
+              };
+            })
+            .filter((r) => Boolean(r.title) && isSafeHttpUrl(r.url))
+        : [];
       const data: Record<string, unknown> = {
         lessonId: docId,
         courseId: String(cleaned.courseId ?? "").slice(0, 128),
         isFreePreview: Boolean(cleaned.isFreePreview),
-        videoUrl: String(cleaned.videoUrl ?? "").slice(0, 1000),
-        resources: Array.isArray(cleaned.resources) ? cleaned.resources.slice(0, 20) : [],
+        videoUrl: sanitizeHttpUrl(cleaned.videoUrl, 1000),
+        resources,
         updatedAt: serverTimestamp(),
       };
       return isExisting ? { kind: "update", data } : { kind: "create", data };
@@ -1005,7 +1024,7 @@ function normalizeDocForWrite(
         courseId: courseId.slice(0, 128),
         studentId: studentId.slice(0, 128),
         studentName: (studentNameRaw.length >= 2 ? studentNameRaw : "Peserta ARIDEV").slice(0, 160),
-        studentAvatarUrl: String(cleaned.studentAvatarUrl ?? "").slice(0, 600),
+        studentAvatarUrl: sanitizeMediaUrl(cleaned.studentAvatarUrl, 600),
         rating,
         comment,
         isPublished: cleaned.isPublished === true,
@@ -1093,10 +1112,10 @@ function normalizeDocForWrite(
       const data: Record<string, unknown> = {
         eventId: docId,
         meetingPlatform: String(cleaned.meetingPlatform ?? "Zoom").slice(0, 40),
-        meetingUrl: String(cleaned.meetingUrl ?? "").slice(0, 500),
+        meetingUrl: sanitizeHttpUrl(cleaned.meetingUrl, 500),
         meetingPasscode: String(cleaned.meetingPasscode ?? "").slice(0, 100),
         accessInstructions: String(cleaned.accessInstructions ?? "").slice(0, 1000),
-        googleMapsUrl: String(cleaned.googleMapsUrl ?? "").slice(0, 800),
+        googleMapsUrl: sanitizeHttpUrl(cleaned.googleMapsUrl, 800),
         updatedAt: serverTimestamp(),
       };
       return isExisting ? { kind: "update", data } : { kind: "create", data };
@@ -1172,24 +1191,116 @@ function normalizeDocForWrite(
       return isExisting ? { kind: "update", data } : { kind: "create", data };
     }
 
-    default: {
-      // courses, documentation, events, mentors
-      const data: Record<string, unknown> = { ...cleaned, id: docId };
-      if (meta.name === "courses" || meta.name === "events") {
-        data.isPublished = Boolean(data.isPublished);
-      }
-      if (meta.name === "documentation" || meta.name === "mentors") {
-        data.sortOrder = typeof data.sortOrder === "number" ? data.sortOrder : 0;
-      }
-      if (meta.name === "belajar_courses") {
-        data.isPublished = Boolean(data.isPublished);
-        data.sortOrder = typeof data.sortOrder === "number" ? data.sortOrder : 0;
-        data.price = typeof data.price === "number" && data.price >= 0 ? data.price : 0;
-      }
+    case "courses": {
+      const data = pickFields(cleaned, [
+        "slug", "title", "category", "categorySlug", "pathType", "description", "longDescription",
+        "visualAccent", "level", "levelLabelId", "duration", "format", "price",
+        "learningOutcomes", "skillsGained", "curriculum", "targetParticipants",
+        "prerequisites", "faqs", "instructorId", "isFeatured", "isSampleCurriculum", "seo",
+      ]);
+      data.id = docId;
+      data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
+      data.title = String(data.title ?? "Program ARIDEV").slice(0, 200) || "Program ARIDEV";
+      data.category = String(data.category ?? "Teknologi").slice(0, 100) || "Teknologi";
+      data.thumbnail = sanitizeMediaUrl(cleaned.thumbnail, 600000);
+      data.isPublished = Boolean(cleaned.isPublished);
       return isExisting
         ? { kind: "update", data: applyUpdateTimestamps(data) }
         : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
     }
+
+    case "documentation": {
+      const data = pickFields(cleaned, [
+        "title", "category", "location", "dateLabel", "caption",
+        "orientation", "objectPosition", "alt", "eventSlug", "isFeatured",
+      ]);
+      data.id = docId;
+      data.title = String(data.title ?? "Dokumentasi").slice(0, 200) || "Dokumentasi";
+      data.category = String(data.category ?? "Kegiatan").slice(0, 100) || "Kegiatan";
+      data.image = sanitizeMediaUrl(cleaned.image, 600000);
+      data.webSrc = sanitizeMediaUrl(cleaned.webSrc ?? cleaned.image, 600000);
+      data.alt = String(data.alt ?? data.title).slice(0, 300);
+      data.sortOrder = typeof cleaned.sortOrder === "number" ? cleaned.sortOrder : 0;
+      return isExisting
+        ? { kind: "update", data: applyUpdateTimestamps(data) }
+        : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
+    }
+
+    case "events": {
+      const data = pickFields(cleaned, [
+        "slug", "title", "category", "description", "longDescription",
+        "posterFit", "posterPosition", "eventDate", "startTime", "endTime",
+        "location", "format", "registrationDeadline", "ticketPrice", "ticketQuota",
+        "meetingPlatform", "offlineCheckInNote", "requirements", "agenda",
+        "status", "speaker", "collaborators", "isSampleEvent", "seo",
+      ]);
+      data.id = docId;
+      data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
+      data.title = String(data.title ?? "Event ARIDEV").slice(0, 200) || "Event ARIDEV";
+      data.eventDate = String(data.eventDate ?? "").slice(0, 60);
+      data.status = String(data.status ?? "upcoming").slice(0, 40) || "upcoming";
+      data.poster = sanitizeMediaUrl(cleaned.poster, 600000);
+      data.posterWebSrc = sanitizeMediaUrl(cleaned.posterWebSrc ?? cleaned.poster, 600000);
+      data.registrationUrl = sanitizeHttpUrl(cleaned.registrationUrl, 500);
+      data.meetingUrl = sanitizeHttpUrl(cleaned.meetingUrl, 500);
+      data.galleryPhotos = Array.isArray(cleaned.galleryPhotos)
+        ? cleaned.galleryPhotos
+            .slice(0, 30)
+            .map((gp) => {
+              const g = isPlainObject(gp) ? gp : {};
+              return {
+                src: sanitizeMediaUrl(g.src, 600000),
+                webSrc: sanitizeMediaUrl(g.webSrc ?? g.src, 600000),
+                alt: String(g.alt ?? data.title).slice(0, 300),
+                caption: String(g.caption ?? "").slice(0, 500),
+                orientation: g.orientation === "portrait" ? "portrait" : "landscape",
+              };
+            })
+            .filter((g) => Boolean(g.src))
+        : [];
+      data.isPublished = Boolean(cleaned.isPublished);
+      return isExisting
+        ? { kind: "update", data: applyUpdateTimestamps(data) }
+        : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
+    }
+
+    case "mentors": {
+      const data = pickFields(cleaned, [
+        "name", "role", "industryBackground", "experienceLabel", "photoPosition",
+        "bio", "experienceHighlights", "credentialsTitle", "certifications",
+        "specialties", "isVerified",
+      ]);
+      data.id = docId;
+      data.name = String(data.name ?? "Mentor").slice(0, 160) || "Mentor";
+      data.role = String(data.role ?? "Praktisi").slice(0, 160) || "Praktisi";
+      data.photo = sanitizeMediaUrl(cleaned.photo, 600000);
+      data.portfolioUrl = sanitizeHttpUrl(cleaned.portfolioUrl, 500);
+      data.sortOrder = typeof cleaned.sortOrder === "number" ? cleaned.sortOrder : 0;
+      return isExisting
+        ? { kind: "update", data: applyUpdateTimestamps(data) }
+        : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
+    }
+
+    case "belajar_courses": {
+      const data = pickFields(cleaned, [
+        "slug", "title", "subtitle", "description", "category", "level",
+        "totalDurationLabel", "tools", "outcomes", "instructorId", "isFeatured",
+      ]);
+      data.id = docId;
+      data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
+      data.title = String(data.title ?? "Kelas ARIDEV").slice(0, 200) || "Kelas ARIDEV";
+      data.thumbnail = sanitizeMediaUrl(cleaned.thumbnail, 600000);
+      data.trailerUrl = sanitizeHttpUrl(cleaned.trailerUrl, 500);
+      data.isPublished = Boolean(cleaned.isPublished);
+      data.sortOrder = typeof cleaned.sortOrder === "number" ? cleaned.sortOrder : 0;
+      data.price = typeof cleaned.price === "number" && cleaned.price >= 0 ? cleaned.price : 0;
+      return isExisting
+        ? { kind: "update", data: applyUpdateTimestamps(data) }
+        : { kind: "create", data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } };
+    }
+
+    default:
+      return { kind: "skip", data: {} };
   }
 }
 

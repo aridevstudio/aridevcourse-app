@@ -6,6 +6,7 @@ import { Container } from "../components/shared/Container";
 import { useSiteData } from "../context/SiteDataContext";
 import { submitPublicInquiry } from "../lib/api";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
+import { isSafeHttpUrl } from "../lib/urlSafety";
 
 interface ContactFormValues {
   fullName: string;
@@ -224,14 +225,14 @@ export function ContactPage() {
                       {settings.operatingHours}
                     </dd>
                   </div>
-                  {settings.whatsappNumber && (
+                  {settings.whatsappNumber && /^\d{6,20}$/.test(settings.whatsappNumber.replace(/\D/g, "")) && (
                     <div>
                       <dt className="text-xs font-medium text-slate-500">
                         Nomor WhatsApp Resmi
                       </dt>
                       <dd className="mt-1">
                         <a
-                          href={`https://wa.me/${settings.whatsappNumber}`}
+                          href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, "")}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-mono text-sm font-medium text-brand-700 hover:underline"
@@ -256,28 +257,31 @@ export function ContactPage() {
                       </dd>
                     </div>
                   )}
-                  <div>
-                    <dt className="text-xs font-medium text-slate-500">
-                      Situs Perusahaan Resmi
-                    </dt>
-                    <dd className="mt-1">
-                      <a
-                        href={settings.websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm font-medium text-brand-700 hover:underline"
-                      >
-                        {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                      </a>
-                    </dd>
-                  </div>
-                  {(settings.instagram || settings.linkedin) && (
+                  {isSafeHttpUrl(settings.websiteUrl) && (
+                    <div>
+                      <dt className="text-xs font-medium text-slate-500">
+                        Situs Perusahaan Resmi
+                      </dt>
+                      <dd className="mt-1">
+                        <a
+                          href={settings.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-medium text-brand-700 hover:underline"
+                        >
+                          {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                  {((settings.instagram && isSafeHttpUrl(settings.instagram)) ||
+                    (settings.linkedin && isSafeHttpUrl(settings.linkedin))) && (
                     <div>
                       <dt className="text-xs font-medium text-slate-500">
                         Media Sosial
                       </dt>
                       <dd className="mt-1.5 flex flex-wrap gap-4">
-                        {settings.instagram && (
+                        {settings.instagram && isSafeHttpUrl(settings.instagram) && (
                           <a
                             href={settings.instagram}
                             target="_blank"
@@ -287,7 +291,7 @@ export function ContactPage() {
                             Instagram (@aridevstudio) ↗
                           </a>
                         )}
-                        {settings.linkedin && (
+                        {settings.linkedin && isSafeHttpUrl(settings.linkedin) && (
                           <a
                             href={settings.linkedin}
                             target="_blank"

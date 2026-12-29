@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { SITE_CONFIG } from "./constants";
+import { isSafeHttpUrl } from "./urlSafety";
 
 export interface SeoConfig {
   title: string;
@@ -73,7 +74,7 @@ export function usePageSeo(config: SeoConfig): void {
       SITE_CONFIG.socialLinks.linkedin,
       SITE_CONFIG.socialLinks.youtube,
       SITE_CONFIG.socialLinks.github,
-    ].filter((url): url is string => Boolean(url));
+    ].filter((url): url is string => isSafeHttpUrl(url));
 
     const baseOrgSchema: Record<string, unknown> = {
       "@context": "https://schema.org",
@@ -114,10 +115,14 @@ export function usePageSeo(config: SeoConfig): void {
       : [];
 
     const payload = [baseOrgSchema, websiteSchema, ...extraSchemas];
+    const serialized = JSON.stringify(payload)
+      .replace(/</g, "\\u003c")
+      .replace(/>/g, "\\u003e")
+      .replace(/&/g, "\\u0026");
     const script = document.createElement("script");
     script.id = scriptId;
     script.type = "application/ld+json";
-    script.textContent = JSON.stringify(payload);
+    script.textContent = serialized;
     document.head.appendChild(script);
   }, [
     config.title,

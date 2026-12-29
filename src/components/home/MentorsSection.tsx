@@ -1,6 +1,7 @@
 import { ArrowRight, ExternalLink, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSiteData } from "../../context/SiteDataContext";
+import { isSafeHttpUrl } from "../../lib/urlSafety";
 import { Container } from "../shared/Container";
 import { SectionHeading } from "../shared/SectionHeading";
 
@@ -183,7 +184,7 @@ export function MentorsSection({ compact = false }: MentorsSectionProps) {
                       {mentor.specialties.join(" · ")}
                     </p>
 
-                    {mentor.portfolioUrl && (
+                    {mentor.portfolioUrl && isSafeHttpUrl(mentor.portfolioUrl) && (
                       <a
                         href={mentor.portfolioUrl}
                         target="_blank"

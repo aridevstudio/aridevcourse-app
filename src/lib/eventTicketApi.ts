@@ -22,6 +22,7 @@ import {
   handleFirestoreError,
   toIsoString,
 } from "./firebaseDb";
+import { csprngAlnum, isSafeHttpUrl, sanitizeHttpUrl } from "./urlSafety";
 
 export type EventTicketStatus =
   | "menunggu_pembayaran"
@@ -81,20 +82,7 @@ function requireSignedInUser() {
 }
 
 function generateTicketCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let suffix = "";
-  const bytes = new Uint8Array(6);
-  if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
-    window.crypto.getRandomValues(bytes);
-    for (let i = 0; i < bytes.length; i++) {
-      suffix += chars[bytes[i] % chars.length];
-    }
-  } else {
-    for (let i = 0; i < 6; i++) {
-      suffix += chars[Math.floor(Math.random() * chars.length)];
-    }
-  }
-  return `EVT-${suffix}`;
+  return `EVT-${csprngAlnum(6)}`;
 }
 
 function serializeTicket(id: string, raw: Record<string, unknown>): EventTicketItem {
@@ -167,7 +155,7 @@ export async function createOrGetEventTicket(
         fullName: (participantInfo?.fullName || user.displayName || "Peserta ARIDEV").trim().slice(0, 160),
         email: (user.email || "").toLowerCase().slice(0, 200),
         phone: (participantInfo?.phone || "").trim().slice(0, 40),
-        avatarUrl: (user.photoURL || "").slice(0, 600),
+        avatarUrl: sanitizeHttpUrl(user.photoURL, 600),
         authProvider: "google",
         isActive: true,
         createdAt: serverTimestamp(),
@@ -428,14 +416,24 @@ export async function saveAdminEventMeetingAccess(
     googleMapsUrl?: string;
   }
 ): Promise<void> {
+  const rawMeetingUrl = payload.meetingUrl.trim();
+  const rawMapsUrl = (payload.googleMapsUrl ?? "").trim();
+
+  if (rawMeetingUrl && !isSafeHttpUrl(rawMeetingUrl)) {
+    throw new ApiError("Link meeting harus berupa URL http:// atau https:// yang valid.", 400);
+  }
+  if (rawMapsUrl && !isSafeHttpUrl(rawMapsUrl)) {
+    throw new ApiError("Link Google Maps harus berupa URL http:// atau https:// yang valid.", 400);
+  }
+
   try {
     await setDoc(doc(db, "event_meeting_access", eventId), {
       eventId,
       meetingPlatform: payload.meetingPlatform.trim().slice(0, 40),
-      meetingUrl: payload.meetingUrl.trim().slice(0, 500),
+      meetingUrl: rawMeetingUrl.slice(0, 500),
       meetingPasscode: payload.meetingPasscode.trim().slice(0, 100),
       accessInstructions: payload.accessInstructions.trim().slice(0, 1000),
-      googleMapsUrl: (payload.googleMapsUrl ?? "").trim().slice(0, 800),
+      googleMapsUrl: rawMapsUrl.slice(0, 800),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

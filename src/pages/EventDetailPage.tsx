@@ -29,7 +29,7 @@ import { Container } from "../components/shared/Container";
 import { EventTicketSidebarSkeleton } from "../components/shared/Skeleton";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
-import { isSafeDisplayUrl } from "../lib/belajarApi";
+import { isSafeHttpUrl } from "../lib/urlSafety";
 import {
   createOrGetEventTicket,
   fetchMyEventTicket,
@@ -506,11 +506,11 @@ export function EventDetailPage() {
                   const supportsOffline = event.format === "Offline" || event.format === "Hybrid";
                   const ticketStatusMeta = ticket ? getTicketStatusMeta(ticket.status) : null;
                   const resolvedMeetingUrl =
-                    meetingAccess?.meetingUrl && isSafeDisplayUrl(meetingAccess.meetingUrl)
+                    meetingAccess?.meetingUrl && isSafeHttpUrl(meetingAccess.meetingUrl)
                       ? meetingAccess.meetingUrl
                       : "";
                   const resolvedMapsUrl =
-                    meetingAccess?.googleMapsUrl && isSafeDisplayUrl(meetingAccess.googleMapsUrl)
+                    meetingAccess?.googleMapsUrl && isSafeHttpUrl(meetingAccess.googleMapsUrl)
                       ? meetingAccess.googleMapsUrl
                       : "";
 
@@ -809,7 +809,7 @@ export function EventDetailPage() {
                             </button>
                           )}
 
-                          {event.registrationUrl && (
+                          {event.registrationUrl && isSafeHttpUrl(event.registrationUrl) && (
                             <a
                               href={event.registrationUrl}
                               target="_blank"

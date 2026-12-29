@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useSiteData } from "../../context/SiteDataContext";
 import { PRIMARY_NAV_LINKS } from "../../lib/constants";
+import { isSafeHttpUrl } from "../../lib/urlSafety";
 import { Container } from "../shared/Container";
 
 export function Footer() {
@@ -134,11 +135,11 @@ export function Footer() {
             </h3>
             <div className="space-y-2.5 text-sm text-slate-400">
               <p>{settings.officialAddress}</p>
-              {settings.whatsappNumber && (
+              {settings.whatsappNumber && /^\d{6,20}$/.test(settings.whatsappNumber.replace(/\D/g, "")) && (
                 <p>
                   <span className="text-slate-300">WhatsApp: </span>
                   <a
-                    href={`https://wa.me/${settings.whatsappNumber}`}
+                    href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, "")}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="transition-colors hover:text-white"
@@ -158,19 +159,21 @@ export function Footer() {
                   </a>
                 </p>
               )}
-              <p>
-                <span className="text-slate-300">Website: </span>
-                <a
-                  href={settings.websiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="transition-colors hover:text-white"
-                >
-                  {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                </a>
-              </p>
+              {isSafeHttpUrl(settings.websiteUrl) && (
+                <p>
+                  <span className="text-slate-300">Website: </span>
+                  <a
+                    href={settings.websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-white"
+                  >
+                    {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  </a>
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-4 pt-0.5">
-                {settings.instagram && (
+                {settings.instagram && isSafeHttpUrl(settings.instagram) && (
                   <a
                     href={settings.instagram}
                     target="_blank"
@@ -180,7 +183,7 @@ export function Footer() {
                     Instagram ↗
                   </a>
                 )}
-                {settings.linkedin && (
+                {settings.linkedin && isSafeHttpUrl(settings.linkedin) && (
                   <a
                     href={settings.linkedin}
                     target="_blank"

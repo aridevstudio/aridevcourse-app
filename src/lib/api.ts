@@ -36,6 +36,11 @@ import {
   slugify,
   toIsoString,
 } from "./firebaseDb";
+import {
+  sanitizeHttpUrl,
+  sanitizeMediaUrl,
+  stripUnsafeDeep,
+} from "./urlSafety";
 
 export interface FaqRecord {
   id: string;
@@ -196,23 +201,11 @@ function serializeDocWithDates<T>(
 }
 
 function stripUndefinedDeep<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
-  }
-  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) {
-        out[k] = stripUndefinedDeep(v);
-      }
-    }
-    return out as T;
-  }
-  return value;
+  return stripUnsafeDeep(value);
 }
 
 function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {
-  return stripUndefinedDeep(obj);
+  return stripUnsafeDeep(obj);
 }
 
 export function formatReadableError(err: unknown, fallback = "Terjadi kesalahan."): string {
@@ -256,7 +249,7 @@ function normalizeResourcePayload(
         pathType: p.pathType === "soft-skills" ? "soft-skills" : "hard-skills",
         description: String(p.description ?? "").trim().slice(0, 1500),
         longDescription: String(p.longDescription ?? "").trim().slice(0, 15000),
-        thumbnail: String(p.thumbnail ?? "").trim().slice(0, 600000),
+        thumbnail: sanitizeMediaUrl(p.thumbnail, 600000),
         visualAccent: String(p.visualAccent ?? "blue").slice(0, 40),
         level: String(p.level ?? "Beginner").slice(0, 60),
         levelLabelId: String(p.levelLabelId ?? "Pemula").slice(0, 60),
@@ -286,7 +279,7 @@ function normalizeResourcePayload(
         isSampleCurriculum: Boolean(p.isSampleCurriculum),
         seo:
           p.seo && typeof p.seo === "object"
-            ? p.seo
+            ? stripUnsafeDeep(p.seo)
             : { title, description: String(p.description ?? "").slice(0, 160) },
       });
     }
@@ -298,8 +291,8 @@ function normalizeResourcePayload(
         location: String(p.location ?? "").trim().slice(0, 200),
         dateLabel: String(p.dateLabel ?? "").trim().slice(0, 100),
         caption: String(p.caption ?? "").trim().slice(0, 1500),
-        image: String(p.image ?? "").trim().slice(0, 600000),
-        webSrc: String(p.webSrc ?? p.image ?? "").trim().slice(0, 600000),
+        image: sanitizeMediaUrl(p.image, 600000),
+        webSrc: sanitizeMediaUrl(p.webSrc ?? p.image, 600000),
         orientation: p.orientation === "portrait" ? "portrait" : "landscape",
         objectPosition: String(p.objectPosition ?? "center").slice(0, 60),
         alt: String(p.alt ?? p.title ?? "Dokumentasi ARIDEV").slice(0, 300),
@@ -310,6 +303,18 @@ function normalizeResourcePayload(
     case "events": {
       const title = String(p.title ?? "").trim().slice(0, 200);
       const slug = slugify(String(p.slug ?? title)) || id;
+      const cleanGalleryPhotos = Array.isArray(p.galleryPhotos)
+        ? p.galleryPhotos.slice(0, 30).map((gp) => {
+            const g = (gp && typeof gp === "object" ? gp : {}) as Record<string, unknown>;
+            return {
+              src: sanitizeMediaUrl(g.src, 600000),
+              webSrc: sanitizeMediaUrl(g.webSrc ?? g.src, 600000),
+              alt: String(g.alt ?? title).slice(0, 300),
+              caption: String(g.caption ?? "").slice(0, 500),
+              orientation: g.orientation === "portrait" ? "portrait" : "landscape",
+            };
+          }).filter((g) => Boolean(g.src))
+        : [];
       return stripUndefined({
         id,
         slug,
@@ -317,8 +322,8 @@ function normalizeResourcePayload(
         category: String(p.category ?? "Workshop").trim().slice(0, 100),
         description: String(p.description ?? "").trim().slice(0, 1500),
         longDescription: String(p.longDescription ?? "").trim().slice(0, 15000),
-        poster: String(p.poster ?? "").trim().slice(0, 600000),
-        posterWebSrc: String(p.posterWebSrc ?? p.poster ?? "").trim().slice(0, 600000),
+        poster: sanitizeMediaUrl(p.poster, 600000),
+        posterWebSrc: sanitizeMediaUrl(p.posterWebSrc ?? p.poster, 600000),
         posterFit: String(p.posterFit ?? "cover").slice(0, 30),
         posterPosition: String(p.posterPosition ?? "center").slice(0, 60),
         eventDate: String(p.eventDate ?? "").trim().slice(0, 60),
@@ -327,8 +332,8 @@ function normalizeResourcePayload(
         location: String(p.location ?? "").trim().slice(0, 200),
         format: String(p.format ?? "Online").slice(0, 60),
         registrationDeadline: String(p.registrationDeadline ?? "").slice(0, 60),
-        registrationUrl: String(p.registrationUrl ?? "").slice(0, 500),
-        meetingUrl: String(p.meetingUrl ?? "").slice(0, 500),
+        registrationUrl: sanitizeHttpUrl(p.registrationUrl, 500),
+        meetingUrl: sanitizeHttpUrl(p.meetingUrl, 500),
         ticketPrice:
           p.ticketPrice === null || p.ticketPrice === undefined || p.ticketPrice === ""
             ? 0
@@ -344,14 +349,12 @@ function normalizeResourcePayload(
         status: String(p.status ?? "upcoming").slice(0, 40),
         speaker: String(p.speaker ?? "").slice(0, 200),
         collaborators: String(p.collaborators ?? "").slice(0, 300),
-        galleryPhotos: Array.isArray(p.galleryPhotos)
-          ? p.galleryPhotos.slice(0, 30)
-          : [],
+        galleryPhotos: cleanGalleryPhotos,
         isPublished: p.isPublished !== false,
         isSampleEvent: Boolean(p.isSampleEvent),
         seo:
           p.seo && typeof p.seo === "object"
-            ? p.seo
+            ? stripUnsafeDeep(p.seo)
             : { title, description: String(p.description ?? "").slice(0, 160) },
       });
     }
@@ -362,7 +365,7 @@ function normalizeResourcePayload(
         role: String(p.role ?? "").trim().slice(0, 160),
         industryBackground: String(p.industryBackground ?? "").slice(0, 300),
         experienceLabel: String(p.experienceLabel ?? "").slice(0, 100),
-        photo: String(p.photo ?? "").trim().slice(0, 600000),
+        photo: sanitizeMediaUrl(p.photo, 600000),
         photoPosition: String(p.photoPosition ?? "top").slice(0, 60),
         bio: String(p.bio ?? "").slice(0, 5000),
         experienceHighlights: Array.isArray(p.experienceHighlights)
@@ -373,7 +376,7 @@ function normalizeResourcePayload(
           ? p.certifications.slice(0, 25)
           : [],
         specialties: Array.isArray(p.specialties) ? p.specialties.slice(0, 25) : [],
-        portfolioUrl: String(p.portfolioUrl ?? "").slice(0, 500),
+        portfolioUrl: sanitizeHttpUrl(p.portfolioUrl, 500),
         isVerified: p.isVerified !== false,
         sortOrder: Number.isFinite(Number(p.sortOrder)) ? Number(p.sortOrder) : 0,
       });
@@ -386,7 +389,7 @@ function normalizeResourcePayload(
         isPublished: p.isPublished !== false,
       };
     default:
-      return stripUndefined({ ...p, id });
+      throw new ApiError(`Resource "${resource}" tidak dikenali.`, 400);
   }
 }
 
@@ -713,11 +716,26 @@ export async function adminPatch<T>(
   payload: unknown,
   _token: string
 ): Promise<{ item: T }> {
-  const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  const p = stripUnsafeDeep(
+    (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>
+  );
+  const allowedPatchFields = new Set([
+    "status",
+    "adminNotes",
+    "isPublished",
+    "isFeatured",
+    "sortOrder",
+  ]);
+  const sanitizedPatch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (allowedPatchFields.has(k)) {
+      sanitizedPatch[k] = v;
+    }
+  }
   try {
     const ref = doc(db, resource, id);
     const patchData: Record<string, unknown> = {
-      ...stripUndefined(p),
+      ...sanitizedPatch,
       updatedAt: serverTimestamp(),
     };
     await updateDoc(ref, patchData);
@@ -754,7 +772,8 @@ export function normalizeSiteWebsiteUrl(rawUrl?: string | null): string {
   ) {
     return SITE_CONFIG.websiteUrl;
   }
-  return cleaned;
+  const safe = sanitizeHttpUrl(cleaned, 500);
+  return safe || SITE_CONFIG.websiteUrl;
 }
 
 export async function fetchAdminSettings(
@@ -797,13 +816,30 @@ export async function updateAdminSettings(
   _token: string,
   settings: SiteSettingsRecord
 ): Promise<{ settings: SiteSettingsRecord }> {
+  const sanitizedSettings: SiteSettingsRecord = {
+    brandName: String(settings.brandName ?? "").trim().slice(0, 120),
+    legalName: String(settings.legalName ?? "").trim().slice(0, 160),
+    foundedYear: Number.isFinite(Number(settings.foundedYear)) ? Number(settings.foundedYear) : SITE_CONFIG.foundedYear,
+    websiteUrl: normalizeSiteWebsiteUrl(settings.websiteUrl),
+    tagline: String(settings.tagline ?? "").trim().slice(0, 300),
+    regionFocus: String(settings.regionFocus ?? "").trim().slice(0, 200),
+    whatsappNumber: String(settings.whatsappNumber ?? "").replace(/\D/g, "").slice(0, 20),
+    whatsappDisplay: String(settings.whatsappDisplay ?? "").trim().slice(0, 40),
+    contactEmail: String(settings.contactEmail ?? "").trim().slice(0, 200),
+    officialAddress: String(settings.officialAddress ?? "").trim().slice(0, 400),
+    operatingHours: String(settings.operatingHours ?? "").trim().slice(0, 200),
+    instagram: sanitizeHttpUrl(settings.instagram, 300),
+    linkedin: sanitizeHttpUrl(settings.linkedin, 300),
+    youtube: sanitizeHttpUrl(settings.youtube, 300),
+    github: sanitizeHttpUrl(settings.github, 300),
+  };
   try {
     await setDoc(doc(db, "site_settings", "company_profile"), {
       key: "company_profile",
-      data: settings,
+      data: sanitizedSettings,
       updatedAt: serverTimestamp(),
     });
-    return { settings };
+    return { settings: sanitizedSettings };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, "site_settings/company_profile");
   }

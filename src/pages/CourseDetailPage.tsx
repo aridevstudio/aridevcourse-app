@@ -21,6 +21,7 @@ import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
 import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
+import { isSafeHttpUrl } from "../lib/urlSafety";
 import { formatCourseLevel, formatRupiah } from "../lib/utils";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -571,7 +572,7 @@ export function CourseDetailPage() {
                           ))}
                         </ul>
                       )}
-                      {verifiedInstructor.portfolioUrl && (
+                      {verifiedInstructor.portfolioUrl && isSafeHttpUrl(verifiedInstructor.portfolioUrl) && (
                         <a
                           href={verifiedInstructor.portfolioUrl}
                           target="_blank"

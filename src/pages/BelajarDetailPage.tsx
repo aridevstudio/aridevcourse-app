@@ -233,6 +233,8 @@ export function BelajarDetailPage() {
                     src={trailer.src}
                     title={`Trailer ${course.title}`}
                     className="aspect-video w-full"
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
+                    referrerPolicy="strict-origin-when-cross-origin"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                   />

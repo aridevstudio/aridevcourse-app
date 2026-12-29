@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, Copy, Download, ExternalLink, FileDown, MapPin, QrCode, X } from "lucide-react";
-import { isSafeDisplayUrl } from "../../lib/belajarApi";
+import { isSafeHttpUrl } from "../../lib/urlSafety";
 import {
   downloadEventTicketCardPdf,
   downloadEventTicketCardPng,
@@ -175,7 +175,7 @@ export function EventTicketCardModal({
             <p className="text-xs text-slate-600">
               Tunjukkan QR Code atau kode tiket <strong className="font-mono text-slate-900">{ticket.ticketCode}</strong> kepada panitia saat registrasi ulang di lokasi acara.
             </p>
-            {googleMapsUrl && isSafeDisplayUrl(googleMapsUrl) && (
+            {googleMapsUrl && isSafeHttpUrl(googleMapsUrl) && (
               <a
                 href={googleMapsUrl}
                 target="_blank"

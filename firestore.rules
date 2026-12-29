@@ -55,8 +55,20 @@ service cloud.firestore {
         get(/databases/$(database)/documents/belajar_enrollments/$(request.auth.uid + '__' + courseId)).data.accessStatus == 'aktif';
     }
 
+    function isSafeHttpOrEmpty(val) {
+      return val == '' || (val is string && val.matches('^https?://.+'));
+    }
+
     function isOptionalString(data, field, maxLen) {
       return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalSafeHttpUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        isSafeHttpOrEmpty(data[field])
+      );
     }
 
     function isOptionalList(data, field, maxLen) {
@@ -92,6 +104,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
         data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
         data.phone is string && data.phone.size() <= 40 &&
         data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 200 &&
         data.format is string && data.format.size() >= 1 && data.format.size() <= 80 &&
@@ -164,8 +177,8 @@ service cloud.firestore {
         isOptionalString(data, 'posterWebSrc', 600000) &&
         isOptionalString(data, 'location', 200) &&
         isOptionalString(data, 'format', 60) &&
-        isOptionalString(data, 'registrationUrl', 500) &&
-        isOptionalString(data, 'meetingUrl', 500) &&
+        isOptionalSafeHttpUrl(data, 'registrationUrl', 500) &&
+        isOptionalSafeHttpUrl(data, 'meetingUrl', 500) &&
         isOptionalString(data, 'meetingPlatform', 40) &&
         isOptionalString(data, 'offlineCheckInNote', 500) &&
         (!('ticketPrice' in data) || data.ticketPrice == null || (data.ticketPrice is number && data.ticketPrice >= 0 && data.ticketPrice <= 100000000)) &&
@@ -187,7 +200,7 @@ service cloud.firestore {
         isOptionalString(data, 'experienceLabel', 100) &&
         isOptionalString(data, 'photo', 600000) &&
         isOptionalString(data, 'bio', 5000) &&
-        isOptionalString(data, 'portfolioUrl', 500) &&
+        isOptionalSafeHttpUrl(data, 'portfolioUrl', 500) &&
         isOptionalList(data, 'experienceHighlights', 25) &&
         isOptionalList(data, 'certifications', 25) &&
         isOptionalList(data, 'specialties', 25) &&
@@ -222,7 +235,7 @@ service cloud.firestore {
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
         data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
         data.phone is string && data.phone.size() <= 40 &&
-        data.avatarUrl is string && data.avatarUrl.size() <= 600 &&
+        data.avatarUrl is string && data.avatarUrl.size() <= 600 && isSafeHttpOrEmpty(data.avatarUrl) &&
         data.authProvider in ['google', 'password', 'both'] &&
         data.isActive is bool &&
         data.createdAt is timestamp &&
@@ -242,7 +255,7 @@ service cloud.firestore {
         isOptionalString(data, 'category', 100) &&
         isOptionalString(data, 'level', 60) &&
         isOptionalString(data, 'thumbnail', 600000) &&
-        isOptionalString(data, 'trailerUrl', 500) &&
+        isOptionalSafeHttpUrl(data, 'trailerUrl', 500) &&
         isOptionalString(data, 'totalDurationLabel', 80) &&
         isOptionalString(data, 'instructorId', 128) &&
         isOptionalList(data, 'tools', 25) &&
@@ -284,7 +297,7 @@ service cloud.firestore {
         isValidId(data.lessonId) &&
         isValidId(data.courseId) &&
         data.isFreePreview is bool &&
-        data.videoUrl is string && data.videoUrl.size() <= 1000 &&
+        data.videoUrl is string && data.videoUrl.size() <= 1000 && isSafeHttpOrEmpty(data.videoUrl) &&
         data.resources is list && data.resources.size() <= 20 &&
         data.updatedAt is timestamp;
     }
@@ -384,7 +397,7 @@ service cloud.firestore {
         isValidId(data.courseId) &&
         isValidId(data.studentId) &&
         data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 160 &&
-        data.studentAvatarUrl is string && data.studentAvatarUrl.size() <= 600 &&
+        data.studentAvatarUrl is string && data.studentAvatarUrl.size() <= 600 && isSafeHttpOrEmpty(data.studentAvatarUrl) &&
         data.rating is int && data.rating >= 1 && data.rating <= 5 &&
         data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 2000 &&
         data.isPublished is bool &&
@@ -397,10 +410,10 @@ service cloud.firestore {
         data.keys().hasOnly(['eventId', 'meetingPlatform', 'meetingUrl', 'meetingPasscode', 'accessInstructions', 'googleMapsUrl', 'updatedAt']) &&
         isValidId(data.eventId) &&
         data.meetingPlatform is string && data.meetingPlatform.size() <= 40 &&
-        data.meetingUrl is string && data.meetingUrl.size() <= 500 &&
+        data.meetingUrl is string && data.meetingUrl.size() <= 500 && isSafeHttpOrEmpty(data.meetingUrl) &&
         data.meetingPasscode is string && data.meetingPasscode.size() <= 100 &&
         data.accessInstructions is string && data.accessInstructions.size() <= 1000 &&
-        isOptionalString(data, 'googleMapsUrl', 800) &&
+        isOptionalSafeHttpUrl(data, 'googleMapsUrl', 800) &&
         data.updatedAt is timestamp;
     }
 
@@ -535,22 +548,26 @@ service cloud.firestore {
 
     // ---- Sequential Certificate Counters ----
     match /certificate_counters/{counterId} {
-      allow get: if isValidId(counterId) && (isVerified() || isAdmin());
+      allow get: if isValidId(counterId) &&
+        counterId.matches('^cert_(global|[0-9]{4}(_[0-9]{2})?)$') &&
+        (isActiveStudent() || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(counterId) &&
+        counterId.matches('^cert_(global|[0-9]{4}(_[0-9]{2})?)$') &&
         incoming().keys().hasAll(['seq', 'updatedAt']) &&
         incoming().keys().hasOnly(['seq', 'updatedAt']) &&
         incoming().seq is int &&
         incoming().seq >= 1 &&
         incoming().updatedAt == request.time &&
-        (isAdmin() || (isVerified() && incoming().seq == 1));
+        (isAdmin() || (isActiveStudent() && incoming().seq == 1));
       allow update: if isValidId(counterId) &&
+        counterId.matches('^cert_(global|[0-9]{4}(_[0-9]{2})?)$') &&
         incoming().keys().hasAll(['seq', 'updatedAt']) &&
         incoming().keys().hasOnly(['seq', 'updatedAt']) &&
         incoming().seq is int &&
         incoming().seq >= 1 &&
         incoming().updatedAt == request.time &&
-        (isAdmin() || (isVerified() && incoming().seq == existing().seq + 1));
+        (isAdmin() || (isActiveStudent() && incoming().seq == existing().seq + 1));
       allow delete: if isAdmin() && isValidId(counterId);
     }
 
@@ -680,7 +697,8 @@ service cloud.firestore {
             incoming().priceSnapshot == existing().priceSnapshot &&
             incoming().adminNotes == existing().adminNotes &&
             incoming().diff(existing()).affectedKeys().hasOnly(['lastLessonId', 'certificateCode', 'completedAt', 'updatedAt']) &&
-            (existing().certificateCode == '' || incoming().certificateCode == existing().certificateCode)
+            (existing().certificateCode == '' || incoming().certificateCode == existing().certificateCode) &&
+            (existing().completedAt == null || incoming().completedAt == existing().completedAt)
           )
         );
       allow delete: if isAdmin() && isValidCompositeId(enrollmentId);
@@ -698,7 +716,16 @@ service cloud.firestore {
         incoming().id == progressId &&
         progressId == incoming().studentId + '__' + incoming().lessonId &&
         incoming().updatedAt == request.time && (
-          isAdmin() || (isOwner(incoming().studentId) && isActiveStudent())
+          isAdmin() || (
+            isOwner(incoming().studentId) &&
+            isActiveStudent() &&
+            exists(/databases/$(database)/documents/belajar_lessons/$(incoming().lessonId)) &&
+            get(/databases/$(database)/documents/belajar_lessons/$(incoming().lessonId)).data.courseId == incoming().courseId &&
+            (
+              hasActiveEnrollment(incoming().courseId) ||
+              get(/databases/$(database)/documents/belajar_lessons/$(incoming().lessonId)).data.isFreePreview == true
+            )
+          )
         );
       allow update: if isValidCompositeId(progressId) && isValidProgress(incoming()) &&
         incoming().id == existing().id &&
@@ -725,7 +752,13 @@ service cloud.firestore {
           isAdmin() || (
             isActiveStudent() &&
             incoming().authorType == 'student' &&
-            incoming().studentId == request.auth.uid
+            incoming().studentId == request.auth.uid &&
+            exists(/databases/$(database)/documents/belajar_lessons/$(incoming().lessonId)) &&
+            get(/databases/$(database)/documents/belajar_lessons/$(incoming().lessonId)).data.courseId == incoming().courseId &&
+            (
+              hasActiveEnrollment(incoming().courseId) ||
+              get(/databases/$(database)/documents/belajar_lessons/$(incoming().lessonId)).data.isFreePreview == true
+            )
           )
         );
       allow update: if isAdmin() && isValidId(discussionId) && isValidDiscussion(incoming()) &&

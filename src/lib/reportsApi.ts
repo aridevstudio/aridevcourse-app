@@ -13,6 +13,7 @@ import {
   type QuerySnapshot,
 } from "firebase/firestore";
 import { db, toIsoString } from "./firebaseDb";
+import { downloadXlsxWorkbook, type XlsxSheetInput } from "./xlsxWriter";
 
 export interface ReportDateFilter {
   dateFrom?: string; // YYYY-MM-DD
@@ -685,9 +686,9 @@ function safeCellText(value: unknown): string {
   return s;
 }
 
-function autoFitColumns(rows: (string | number)[][], minWidth = 12, maxWidth = 48) {
+function autoFitColWidths(rows: (string | number)[][], minWidth = 12, maxWidth = 48): number[] {
   const colCount = rows.reduce((max, r) => Math.max(max, r.length), 0);
-  const cols = [];
+  const cols: number[] = [];
   for (let c = 0; c < colCount; c++) {
     let maxLen = minWidth;
     for (const r of rows) {
@@ -695,38 +696,16 @@ function autoFitColumns(rows: (string | number)[][], minWidth = 12, maxWidth = 4
       const len = val === undefined || val === null ? 0 : String(val).length + 2;
       if (len > maxLen) maxLen = len;
     }
-    cols.push({ wch: Math.min(maxWidth, maxLen) });
+    cols.push(Math.min(maxWidth, maxLen));
   }
   return cols;
-}
-
-function applyColumnFormat(
-  ws: Record<string, unknown>,
-  colIndices: number[],
-  rowStart: number,
-  rowEnd: number,
-  numFmt: string,
-  encodeCell: (cell: { r: number; c: number }) => string
-) {
-  for (let r = rowStart; r <= rowEnd; r++) {
-    for (const c of colIndices) {
-      const addr = encodeCell({ r, c });
-      const cell = ws[addr] as { t?: string; z?: string } | undefined;
-      if (cell && cell.t === "n") {
-        cell.z = numFmt;
-      }
-    }
-  }
 }
 
 export async function exportAdminReportToExcel(
   snapshot: AdminReportSnapshot,
   scope: "all" | "finance" | "lms" | "inquiries" = "all"
 ): Promise<string> {
-  const XLSX = await import("xlsx");
-  const wb = XLSX.utils.book_new();
-  const rpFmt = '"Rp "#,##0';
-  const pctFmt = '0.0"%"';
+  const sheets: XlsxSheetInput[] = [];
 
   const periodLabel =
     snapshot.filter.dateFrom || snapshot.filter.dateTo
@@ -781,15 +760,19 @@ export async function exportAdminReportToExcel(
       ["Mentor", snapshot.kpis.totalMentors],
       ["FAQ Beranda", snapshot.kpis.totalFaqs],
     ];
-    const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-    wsSummary["!cols"] = [{ wch: 40 }, { wch: 28 }];
-    for (const r of [6, 8, 10, 12, 15]) {
-      const addr = XLSX.utils.encode_cell({ r, c: 1 });
-      if (wsSummary[addr] && wsSummary[addr].t === "n") wsSummary[addr].z = rpFmt;
-    }
-    const convAddr = XLSX.utils.encode_cell({ r: 16, c: 1 });
-    if (wsSummary[convAddr] && wsSummary[convAddr].t === "n") wsSummary[convAddr].z = pctFmt;
-    XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan");
+    sheets.push({
+      name: "Ringkasan",
+      rows: summaryRows,
+      colWidths: [40, 28],
+      numberFormats: [
+        { colIndices: [1], rowStart: 6, rowEnd: 6, format: "rp" },
+        { colIndices: [1], rowStart: 8, rowEnd: 8, format: "rp" },
+        { colIndices: [1], rowStart: 10, rowEnd: 10, format: "rp" },
+        { colIndices: [1], rowStart: 12, rowEnd: 12, format: "rp" },
+        { colIndices: [1], rowStart: 15, rowEnd: 15, format: "rp" },
+        { colIndices: [1], rowStart: 16, rowEnd: 16, format: "pct" },
+      ],
+    });
   }
 
   // 2. Transaksi Keuangan
@@ -844,11 +827,13 @@ export async function exportAdminReportToExcel(
       ["", "", "", "", "", "", "", "", "", "", "TOTAL SEMUA", totalAll, "", "", "", "", "", ""],
       ["", "", "", "", "", "", "", "", "", "", "TOTAL LUNAS", totalApproved, "", "", "", "", "", ""],
     ];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = autoFitColumns(rows, 12, 36);
-    ws["!autofilter"] = { ref: `A1:R${Math.max(1, body.length + 1)}` };
-    applyColumnFormat(ws, [11], 1, rows.length - 1, rpFmt, XLSX.utils.encode_cell);
-    XLSX.utils.book_append_sheet(wb, ws, "Transaksi Keuangan");
+    sheets.push({
+      name: "Transaksi Keuangan",
+      rows,
+      colWidths: autoFitColWidths(rows, 12, 36),
+      autoFilterRef: `A1:R${Math.max(1, body.length + 1)}`,
+      numberFormats: [{ colIndices: [11], rowStart: 1, rowEnd: rows.length - 1, format: "rp" }],
+    });
   }
 
   // 3. Pendapatan per Kelas
@@ -899,11 +884,13 @@ export async function exportAdminReportToExcel(
       snapshot.courseFinance.reduce((s, c) => s + c.revenuePending, 0),
     ];
     const rows = [header, ...body, totalRow];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = autoFitColumns(rows, 12, 38);
-    ws["!autofilter"] = { ref: `A1:M${Math.max(1, body.length + 1)}` };
-    applyColumnFormat(ws, [3, 11, 12], 1, rows.length - 1, rpFmt, XLSX.utils.encode_cell);
-    XLSX.utils.book_append_sheet(wb, ws, "Pendapatan per Kelas");
+    sheets.push({
+      name: "Pendapatan per Kelas",
+      rows,
+      colWidths: autoFitColWidths(rows, 12, 38),
+      autoFilterRef: `A1:M${Math.max(1, body.length + 1)}`,
+      numberFormats: [{ colIndices: [3, 11, 12], rowStart: 1, rowEnd: rows.length - 1, format: "rp" }],
+    });
 
     // 4. Rekap Bulanan
     const mHeader = [
@@ -937,10 +924,12 @@ export async function exportAdminReportToExcel(
       snapshot.monthlyFinance.reduce((s, m) => s + m.newEnrollments, 0),
     ];
     const mRows = [mHeader, ...mBody, mTotal];
-    const wsM = XLSX.utils.aoa_to_sheet(mRows);
-    wsM["!cols"] = autoFitColumns(mRows, 14, 28);
-    applyColumnFormat(wsM, [2, 3, 4, 5], 1, mRows.length - 1, rpFmt, XLSX.utils.encode_cell);
-    XLSX.utils.book_append_sheet(wb, wsM, "Rekap Bulanan");
+    sheets.push({
+      name: "Rekap Bulanan",
+      rows: mRows,
+      colWidths: autoFitColWidths(mRows, 14, 28),
+      numberFormats: [{ colIndices: [2, 3, 4, 5], rowStart: 1, rowEnd: mRows.length - 1, format: "rp" }],
+    });
   }
 
   // 5. Siswa & Progres
@@ -978,12 +967,16 @@ export async function exportAdminReportToExcel(
       formatDateId(e.createdAt),
     ]);
     const rows = [header, ...body];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = autoFitColumns(rows, 12, 36);
-    ws["!autofilter"] = { ref: `A1:N${Math.max(1, body.length + 1)}` };
-    applyColumnFormat(ws, [6], 1, rows.length - 1, rpFmt, XLSX.utils.encode_cell);
-    applyColumnFormat(ws, [10], 1, rows.length - 1, pctFmt, XLSX.utils.encode_cell);
-    XLSX.utils.book_append_sheet(wb, ws, "Siswa & Progres");
+    sheets.push({
+      name: "Siswa & Progres",
+      rows,
+      colWidths: autoFitColWidths(rows, 12, 36),
+      autoFilterRef: `A1:N${Math.max(1, body.length + 1)}`,
+      numberFormats: [
+        { colIndices: [6], rowStart: 1, rowEnd: rows.length - 1, format: "rp" },
+        { colIndices: [10], rowStart: 1, rowEnd: rows.length - 1, format: "pct" },
+      ],
+    });
   }
 
   // 6. Kotak Masuk & 7. Katalog Konten
@@ -1011,10 +1004,12 @@ export async function exportAdminReportToExcel(
       safeCellText(q.adminNotes),
     ]);
     const inqRows = [inqHeader, ...inqBody];
-    const wsInq = XLSX.utils.aoa_to_sheet(inqRows);
-    wsInq["!cols"] = autoFitColumns(inqRows, 14, 46);
-    wsInq["!autofilter"] = { ref: `A1:I${Math.max(1, inqBody.length + 1)}` };
-    XLSX.utils.book_append_sheet(wb, wsInq, "Kotak Masuk");
+    sheets.push({
+      name: "Kotak Masuk",
+      rows: inqRows,
+      colWidths: autoFitColWidths(inqRows, 14, 46),
+      autoFilterRef: `A1:I${Math.max(1, inqBody.length + 1)}`,
+    });
 
     if (scope === "all") {
       const catHeader = [
@@ -1036,11 +1031,13 @@ export async function exportAdminReportToExcel(
         safeCellText(c.meta),
       ]);
       const catRows = [catHeader, ...catBody];
-      const wsCat = XLSX.utils.aoa_to_sheet(catRows);
-      wsCat["!cols"] = autoFitColumns(catRows, 14, 42);
-      wsCat["!autofilter"] = { ref: `A1:G${Math.max(1, catBody.length + 1)}` };
-      applyColumnFormat(wsCat, [4], 1, catRows.length - 1, rpFmt, XLSX.utils.encode_cell);
-      XLSX.utils.book_append_sheet(wb, wsCat, "Katalog Konten");
+      sheets.push({
+        name: "Katalog Konten",
+        rows: catRows,
+        colWidths: autoFitColWidths(catRows, 14, 42),
+        autoFilterRef: `A1:G${Math.max(1, catBody.length + 1)}`,
+        numberFormats: [{ colIndices: [4], rowStart: 1, rowEnd: catRows.length - 1, format: "rp" }],
+      });
     }
   }
 
@@ -1054,6 +1051,6 @@ export async function exportAdminReportToExcel(
       ? "siswa-progres"
       : "kotak-masuk";
   const fileName = `aridev-laporan-${scopeTag}-${dateTag}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  downloadXlsxWorkbook(sheets, fileName);
   return fileName;
 }

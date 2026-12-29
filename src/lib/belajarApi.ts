@@ -29,6 +29,15 @@ import {
   slugify,
   toIsoString,
 } from "./firebaseDb";
+import {
+  csprngAlnum,
+  isSafeDisplayUrl,
+  isSafeHttpUrl,
+  sanitizeHttpUrl,
+  sanitizeMediaUrl,
+} from "./urlSafety";
+
+export { isSafeDisplayUrl };
 
 export interface BelajarResource {
   title: string;
@@ -292,18 +301,7 @@ export interface AdminUserDetailResponse {
   payments: BelajarPaymentItem[];
 }
 
-export function isSafeDisplayUrl(url?: string): boolean {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
-  if (/^data:image\/(jpeg|png|webp);base64,/i.test(trimmed)) return true;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
+
 
 export function parseSafeVideoEmbed(
   url?: string
@@ -401,8 +399,7 @@ function generateInvoiceCode(): string {
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(
     d.getDate()
   ).padStart(2, "0")}`;
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `INV-ARIDEV-${ymd}-${rand}`;
+  return `INV-ARIDEV-${ymd}-${csprngAlnum(4)}`;
 }
 
 async function findPublishedBelajarCourseDocBySlug(slug: string) {
@@ -1680,8 +1677,8 @@ export async function createAdminBelajarCourse(
     description: String(payload.description ?? "").slice(0, 8000),
     category: String(payload.category ?? "Vibe Coding & AI").slice(0, 100),
     level: String(payload.level ?? "Pemula").slice(0, 60),
-    thumbnail: String(payload.thumbnail ?? "").slice(0, 600000),
-    trailerUrl: String(payload.trailerUrl ?? "").slice(0, 500),
+    thumbnail: sanitizeMediaUrl(payload.thumbnail, 600000),
+    trailerUrl: sanitizeHttpUrl(payload.trailerUrl, 500),
     price: Math.max(0, Number(payload.price ?? 0)),
     totalDurationLabel: String(payload.totalDurationLabel ?? "").slice(0, 80),
     tools: Array.isArray(payload.tools) ? payload.tools.slice(0, 25) : [],
@@ -1730,8 +1727,8 @@ export async function updateAdminBelajarCourse(
     description: String(payload.description ?? "").slice(0, 8000),
     category: String(payload.category ?? "Vibe Coding & AI").slice(0, 100),
     level: String(payload.level ?? "Pemula").slice(0, 60),
-    thumbnail: String(payload.thumbnail ?? "").slice(0, 600000),
-    trailerUrl: String(payload.trailerUrl ?? "").slice(0, 500),
+    thumbnail: sanitizeMediaUrl(payload.thumbnail, 600000),
+    trailerUrl: sanitizeHttpUrl(payload.trailerUrl, 500),
     price: Math.max(0, Number(payload.price ?? 0)),
     totalDurationLabel: String(payload.totalDurationLabel ?? "").slice(0, 80),
     tools: Array.isArray(payload.tools) ? payload.tools.slice(0, 25) : [],
@@ -1862,12 +1859,22 @@ export async function saveAdminBelajarCurriculum(
             updatedAt: serverTimestamp(),
           });
         }
+        const sanitizedVideoUrl = sanitizeHttpUrl(l.videoUrl, 1000);
+        const sanitizedResources = Array.isArray(l.resources)
+          ? l.resources
+              .slice(0, 20)
+              .map((r) => ({
+                title: String(r?.title ?? "").trim().slice(0, 120),
+                url: sanitizeHttpUrl(r?.url, 500),
+              }))
+              .filter((r) => Boolean(r.title) && isSafeHttpUrl(r.url))
+          : [];
         batch.set(doc(db, "belajar_lesson_media", lId), {
           lessonId: lId,
           courseId,
           isFreePreview: Boolean(l.isFreePreview),
-          videoUrl: (l.videoUrl || "").slice(0, 1000),
-          resources: Array.isArray(l.resources) ? l.resources.slice(0, 20) : [],
+          videoUrl: sanitizedVideoUrl,
+          resources: sanitizedResources,
           updatedAt: serverTimestamp(),
         });
         outLessons.push({
@@ -1875,12 +1882,12 @@ export async function saveAdminBelajarCurriculum(
           chapterId: chId,
           title: lData.title,
           summary: lData.summary,
-          videoUrl: l.videoUrl || "",
+          videoUrl: sanitizedVideoUrl,
           durationLabel: lData.durationLabel,
           durationSeconds: 0,
           isFreePreview: lData.isFreePreview,
           isUnlocked: true,
-          resources: Array.isArray(l.resources) ? l.resources.slice(0, 20) : [],
+          resources: sanitizedResources,
           sortOrder: li + 1,
           isCompleted: false,
           note: "",

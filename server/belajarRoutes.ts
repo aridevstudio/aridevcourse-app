@@ -149,11 +149,9 @@ function streamProofFile(row: Record<string, unknown>, res: Response): void {
   const mime = String(row.proof_mime || "application/octet-stream");
   res.setHeader("Content-Type", mime);
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; object-src 'self'");
   res.setHeader("Cache-Control", "private, max-age=300");
-  res.setHeader(
-    "Content-Disposition",
-    mime === "application/pdf" ? "inline" : "inline"
-  );
+  res.setHeader("Content-Disposition", "inline");
   res.sendFile(safePath);
 }
 
@@ -346,16 +344,21 @@ function recomputeEnrollmentCompletion(studentId: string, courseId: string) {
   let certificateCode = "";
   const enr = db
     .prepare(
-      "SELECT id, certificate_code, completed_at FROM belajar_enrollments WHERE student_id = ? AND course_id = ?"
+      "SELECT id, access_status, certificate_code, completed_at FROM belajar_enrollments WHERE student_id = ? AND course_id = ?"
     )
     .get(studentId, courseId) as
-    | { id: string; certificate_code: string; completed_at: string | null }
+    | { id: string; access_status: string; certificate_code: string; completed_at: string | null }
     | undefined;
 
   if (enr) {
     certificateCode = enr.certificate_code || "";
     const now = new Date().toISOString();
-    if (totalLessons > 0 && completedLessons >= totalLessons && !certificateCode) {
+    if (
+      enr.access_status === "aktif" &&
+      totalLessons > 0 &&
+      completedLessons >= totalLessons &&
+      !certificateCode
+    ) {
       const year = new Date().getFullYear();
       const code = crypto.randomBytes(3).toString("hex").toUpperCase();
       certificateCode = `ARIDEV-LMS-${year}-${code}`;
@@ -1307,11 +1310,21 @@ export function registerBelajarRoutes(app: Express, deps: RegisterBelajarDeps): 
       const courseId = String(courseRow.id);
 
       const lessonRow = db
-        .prepare("SELECT id FROM belajar_lessons WHERE id = ? AND course_id = ?")
-        .get(lessonId, courseId);
+        .prepare("SELECT id, is_free_preview FROM belajar_lessons WHERE id = ? AND course_id = ?")
+        .get(lessonId, courseId) as { id: string; is_free_preview: number } | undefined;
       if (!lessonRow) {
         res.status(404).json({ error: "Materi tidak ditemukan." });
         return;
+      }
+
+      if (lessonRow.is_free_preview !== 1) {
+        const enrRow = db
+          .prepare("SELECT access_status FROM belajar_enrollments WHERE student_id = ? AND course_id = ?")
+          .get(studentId, courseId) as { access_status: string } | undefined;
+        if (!enrRow || enrRow.access_status !== "aktif") {
+          res.status(403).json({ error: "Akses materi ini memerlukan pendaftaran kelas yang aktif." });
+          return;
+        }
       }
 
       const now = new Date().toISOString();
@@ -1353,11 +1366,21 @@ export function registerBelajarRoutes(app: Express, deps: RegisterBelajarDeps): 
       const courseId = String(courseRow.id);
 
       const lessonRow = db
-        .prepare("SELECT id FROM belajar_lessons WHERE id = ? AND course_id = ?")
-        .get(lessonId, courseId);
+        .prepare("SELECT id, is_free_preview FROM belajar_lessons WHERE id = ? AND course_id = ?")
+        .get(lessonId, courseId) as { id: string; is_free_preview: number } | undefined;
       if (!lessonRow) {
         res.status(404).json({ error: "Materi tidak ditemukan." });
         return;
+      }
+
+      if (lessonRow.is_free_preview !== 1) {
+        const enrRow = db
+          .prepare("SELECT access_status FROM belajar_enrollments WHERE student_id = ? AND course_id = ?")
+          .get(studentId, courseId) as { access_status: string } | undefined;
+        if (!enrRow || enrRow.access_status !== "aktif") {
+          res.status(403).json({ error: "Catatan materi terkunci hanya tersedia untuk peserta aktif." });
+          return;
+        }
       }
 
       const now = new Date().toISOString();
