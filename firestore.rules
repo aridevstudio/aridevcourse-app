@@ -394,12 +394,13 @@ service cloud.firestore {
 
     function isValidEventMeetingAccess(data) {
       return data.keys().hasAll(['eventId', 'meetingPlatform', 'meetingUrl', 'meetingPasscode', 'accessInstructions', 'updatedAt']) &&
-        data.keys().hasOnly(['eventId', 'meetingPlatform', 'meetingUrl', 'meetingPasscode', 'accessInstructions', 'updatedAt']) &&
+        data.keys().hasOnly(['eventId', 'meetingPlatform', 'meetingUrl', 'meetingPasscode', 'accessInstructions', 'googleMapsUrl', 'updatedAt']) &&
         isValidId(data.eventId) &&
         data.meetingPlatform is string && data.meetingPlatform.size() <= 40 &&
         data.meetingUrl is string && data.meetingUrl.size() <= 500 &&
         data.meetingPasscode is string && data.meetingPasscode.size() <= 100 &&
         data.accessInstructions is string && data.accessInstructions.size() <= 1000 &&
+        isOptionalString(data, 'googleMapsUrl', 800) &&
         data.updatedAt is timestamp;
     }
 

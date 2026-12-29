@@ -12,6 +12,7 @@ import {
   Eye,
   FileUp,
   LogOut,
+  MapPin,
   Play,
   QrCode,
   Receipt,
@@ -32,6 +33,7 @@ import {
 import { ProofPreviewModal } from "../components/belajar/ProofPreviewModal";
 import { EventTicketCardModal } from "../components/event/EventTicketCardModal";
 import { EventTicketProofModal } from "../components/event/EventTicketProofModal";
+import { BelajarDashboardSkeleton } from "../components/shared/Skeleton";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import {
   fetchBelajarPaymentInfo,
@@ -163,14 +165,10 @@ export function BelajarDashboardPage() {
       setPaymentInfo(infoRes.item);
       setEventTickets(ticketsRes);
 
-      const confirmedOnline = ticketsRes.filter(
-        (t) =>
-          t.status === "dikonfirmasi" &&
-          (t.eventFormat === "Online" || t.eventFormat === "Hybrid")
-      );
-      if (confirmedOnline.length > 0) {
+      const confirmedTickets = ticketsRes.filter((t) => t.status === "dikonfirmasi");
+      if (confirmedTickets.length > 0) {
         const entries = await Promise.all(
-          confirmedOnline.map(async (t) => [
+          confirmedTickets.map(async (t) => [
             t.eventId,
             await fetchUnlockedEventMeetingAccess(t.eventId),
           ] as const)
@@ -490,7 +488,7 @@ export function BelajarDashboardPage() {
         )}
 
         {loading ? (
-          <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <BelajarDashboardSkeleton tab={activeTab} />
         ) : (
           <>
             {/* TAB: KELAS SAYA */}
@@ -726,6 +724,10 @@ export function BelajarDashboardPage() {
                         mAccess?.meetingUrl && isSafeDisplayUrl(mAccess.meetingUrl)
                           ? mAccess.meetingUrl
                           : "";
+                      const mapsUrl =
+                        mAccess?.googleMapsUrl && isSafeDisplayUrl(mAccess.googleMapsUrl)
+                          ? mAccess.googleMapsUrl
+                          : "";
 
                       return (
                         <article
@@ -796,6 +798,26 @@ export function BelajarDashboardPage() {
                                     Link meeting belum dibagikan oleh panitia.
                                   </p>
                                 )}
+                              </div>
+                            )}
+
+                            {t.status === "dikonfirmasi" && isOffline && mapsUrl && (
+                              <div className="mt-3 rounded-xl border border-brand-200 bg-brand-50/50 p-3 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
+                                    <MapPin className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+                                    <span>Lokasi Google Maps</span>
+                                  </span>
+                                  <a
+                                    href={mapsUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-800"
+                                  >
+                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                    <span>Buka Peta</span>
+                                  </a>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1399,6 +1421,7 @@ export function BelajarDashboardPage() {
       {ticketCardTarget && (
         <EventTicketCardModal
           ticket={ticketCardTarget}
+          googleMapsUrl={ticketMeetingMap[ticketCardTarget.eventId]?.googleMapsUrl}
           onClose={() => setTicketCardTarget(null)}
         />
       )}

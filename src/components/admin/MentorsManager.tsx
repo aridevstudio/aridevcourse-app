@@ -7,6 +7,7 @@ import {
   adminList,
   adminUpdate,
 } from "../../lib/api";
+import { AdminMediaGridSkeleton } from "../shared/Skeleton";
 import { ImageUploadField } from "./ImageUploadField";
 
 interface MentorsManagerProps {
@@ -365,7 +366,7 @@ export function MentorsManager({ token, onDataChange }: MentorsManagerProps) {
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Memuat daftar mentor...</p>
+        <AdminMediaGridSkeleton variant="mentor" count={4} />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {items.map((mentor) => (

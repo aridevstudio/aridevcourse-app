@@ -7,6 +7,7 @@ import {
   type InquiryRecord,
   type InquiryStatus,
 } from "../../lib/api";
+import { AdminListCardsSkeleton } from "../shared/Skeleton";
 
 interface InquiriesManagerProps {
   token: string;
@@ -126,7 +127,7 @@ export function InquiriesManager({ token, onDataChange }: InquiriesManagerProps)
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Memuat pesan konsultasi...</p>
+        <AdminListCardsSkeleton rows={3} />
       ) : visibleItems.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
           Belum ada pesan konsultasi pada filter ini.

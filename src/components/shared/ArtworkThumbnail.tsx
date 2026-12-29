@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Calendar, FileText } from "lucide-react";
+import { Skeleton } from "./Skeleton";
 
 interface ArtworkThumbnailProps {
   src?: string;
@@ -29,6 +30,13 @@ export function ArtworkThumbnail({
   objectPosition = "object-center",
 }: ArtworkThumbnailProps) {
   const [hasError, setHasError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    setHasError(false);
+    setIsLoaded(Boolean(imgRef.current?.complete && imgRef.current.naturalWidth > 0));
+  }, [src, webSrc]);
 
   const showImage = Boolean(src) && !hasError;
 
@@ -53,21 +61,33 @@ export function ArtworkThumbnail({
       className={`relative w-full overflow-hidden bg-slate-100 ${aspectClass}`}
     >
       {showImage ? (
-        <picture>
-          {webSrc && <source srcSet={webSrc} type="image/jpeg" />}
-          <img
-            src={src}
-            alt={alt}
-            referrerPolicy="no-referrer"
-            loading={priority ? "eager" : "lazy"}
-            onError={() => setHasError(true)}
-            className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.02] ${
-              fit === "contain"
-                ? "object-contain p-1.5"
-                : `object-cover ${objectPosition}`
-            }`}
-          />
-        </picture>
+        <>
+          {!isLoaded && (
+            <Skeleton className="pointer-events-none absolute inset-0 h-full w-full rounded-none" />
+          )}
+          <picture>
+            {webSrc && <source srcSet={webSrc} type="image/jpeg" />}
+            <img
+              ref={imgRef}
+              src={src}
+              alt={alt}
+              referrerPolicy="no-referrer"
+              loading={priority ? "eager" : "lazy"}
+              onLoad={() => setIsLoaded(true)}
+              onError={() => {
+                setHasError(true);
+                setIsLoaded(true);
+              }}
+              className={`h-full w-full transition-all duration-300 group-hover:scale-[1.02] ${
+                isLoaded ? "opacity-100" : "opacity-0"
+              } ${
+                fit === "contain"
+                  ? "object-contain p-1.5"
+                  : `object-cover ${objectPosition}`
+              }`}
+            />
+          </picture>
+        </>
       ) : (
         <div
           role="img"

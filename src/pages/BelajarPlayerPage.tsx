@@ -30,6 +30,10 @@ import {
   StarRatingDisplay,
 } from "../components/belajar/CourseReviewModal";
 import { ProtectedVideoPlayer } from "../components/belajar/ProtectedVideoPlayer";
+import {
+  BelajarPlayerSkeleton,
+  DiscussionListSkeleton,
+} from "../components/shared/Skeleton";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import {
@@ -338,11 +342,7 @@ export function BelajarPlayerPage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-300">
-        Memuat ruang belajar video...
-      </div>
-    );
+    return <BelajarPlayerSkeleton />;
   }
 
   if (error || !course || !activeEntry) {
@@ -786,7 +786,7 @@ export function BelajarPlayerPage() {
                   </form>
 
                   {loadingDisc ? (
-                    <p className="text-xs text-slate-500">Memuat diskusi...</p>
+                    <DiscussionListSkeleton count={3} />
                   ) : discussions.length === 0 ? (
                     <p className="text-sm text-slate-500">
                       Belum ada pertanyaan pada materi ini. Jadilah yang pertama

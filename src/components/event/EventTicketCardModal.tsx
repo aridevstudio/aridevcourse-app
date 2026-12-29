@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, CheckCircle2, Copy, Download, FileDown, QrCode, X } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, ExternalLink, FileDown, MapPin, QrCode, X } from "lucide-react";
+import { isSafeDisplayUrl } from "../../lib/belajarApi";
 import {
   downloadEventTicketCardPdf,
   downloadEventTicketCardPng,
   renderEventTicketCardToCanvas,
   type EventTicketItem,
 } from "../../lib/eventTicketApi";
+import { CanvasPreviewSkeleton } from "../shared/Skeleton";
 
 interface EventTicketCardModalProps {
   ticket: EventTicketItem;
   offlineCheckInNote?: string;
+  googleMapsUrl?: string;
   onClose: () => void;
 }
 
 export function EventTicketCardModal({
   ticket,
   offlineCheckInNote,
+  googleMapsUrl,
   onClose,
 }: EventTicketCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -159,14 +163,31 @@ export function EventTicketCardModal({
             </div>
           )}
 
+          {rendering && <CanvasPreviewSkeleton variant="ticket" />}
           <canvas
             ref={canvasRef}
-            className="h-auto max-h-[65vh] w-full max-w-3xl rounded-xl border border-slate-300 bg-white object-contain shadow-lg"
+            className={`${
+              rendering ? "hidden" : "block"
+            } h-auto max-h-[65vh] w-full max-w-3xl rounded-xl border border-slate-300 bg-white object-contain shadow-lg`}
           />
 
-          <p className="mt-3 text-center text-xs text-slate-600">
-            Tunjukkan QR Code atau kode tiket <strong className="font-mono text-slate-900">{ticket.ticketCode}</strong> kepada panitia saat registrasi ulang di lokasi acara.
-          </p>
+          <div className="mt-3 flex w-full max-w-3xl flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-600">
+              Tunjukkan QR Code atau kode tiket <strong className="font-mono text-slate-900">{ticket.ticketCode}</strong> kepada panitia saat registrasi ulang di lokasi acara.
+            </p>
+            {googleMapsUrl && isSafeDisplayUrl(googleMapsUrl) && (
+              <a
+                href={googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3.5 py-2 text-xs font-semibold text-brand-800 hover:bg-brand-50"
+              >
+                <MapPin className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+                <span>Buka Google Maps Lokasi</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </div>

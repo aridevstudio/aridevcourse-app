@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import { ProofPreviewModal } from "../belajar/ProofPreviewModal";
 import {
+  AdminTableSkeleton,
+  AdminUserDetailSkeleton,
+} from "../shared/Skeleton";
+import {
   createAdminUser,
   deleteAdminUser,
   fetchAdminBelajarCourses,
@@ -383,7 +387,7 @@ export function UsersManager({
 
       {/* Users Table */}
       {loading ? (
-        <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        <AdminTableSkeleton columns={6} rows={5} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">
@@ -716,9 +720,7 @@ export function UsersManager({
             onClick={(e) => e.stopPropagation()}
           >
             {detailLoading || !detailData ? (
-              <div className="py-16 text-center text-sm text-slate-500">
-                Memuat detail pengguna...
-              </div>
+              <AdminUserDetailSkeleton />
             ) : (
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

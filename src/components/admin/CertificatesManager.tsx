@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { CertificatePreviewModal } from "../belajar/CertificatePreviewModal";
+import { AdminCertificatesSkeleton } from "../shared/Skeleton";
 import { formatReadableError } from "../../lib/api";
 import {
   CERTIFICATE_ELEMENT_LABELS,
@@ -383,9 +384,7 @@ export function CertificatesManager() {
   const activeEl = template.elements[selectedKey];
 
   if (loading) {
-    return (
-      <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-    );
+    return <AdminCertificatesSkeleton />;
   }
 
   return (

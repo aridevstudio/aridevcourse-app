@@ -20,6 +20,7 @@ import {
   Search,
 } from "lucide-react";
 import { formatReadableError } from "../../lib/api";
+import { AdminReportsSkeleton } from "../shared/Skeleton";
 import {
   exportAdminReportToExcel,
   fetchAdminReportData,
@@ -315,14 +316,7 @@ export function ReportsManager() {
 
       {/* Executive KPI Cards */}
       {loading && !report ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white"
-            />
-          ))}
-        </div>
+        <AdminReportsSkeleton />
       ) : report ? (
         <>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">

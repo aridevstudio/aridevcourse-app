@@ -31,6 +31,7 @@ import {
 } from "../../lib/eventTicketApi";
 import { formatRupiah } from "../../lib/utils";
 import { ProofPreviewModal } from "../belajar/ProofPreviewModal";
+import { AdminListCardsSkeleton } from "../shared/Skeleton";
 import { ImageUploadField } from "./ImageUploadField";
 
 interface EventsManagerProps {
@@ -62,6 +63,7 @@ type EventFormState = {
   meetingUrl: string;
   meetingPasscode: string;
   accessInstructions: string;
+  googleMapsUrl: string;
   offlineCheckInNote: string;
   requirementsText: string;
   agenda: EventAgendaItem[];
@@ -90,6 +92,7 @@ const EMPTY_EVENT: EventFormState = {
   meetingUrl: "",
   meetingPasscode: "",
   accessInstructions: "",
+  googleMapsUrl: "",
   offlineCheckInNote: "",
   requirementsText: "",
   agenda: [{ time: "09:00", topic: "Pembukaan & Pengenalan", description: "" }],
@@ -191,6 +194,7 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
       meetingUrl: evt.meetingUrl ?? "",
       meetingPasscode: "",
       accessInstructions: "",
+      googleMapsUrl: "",
       offlineCheckInNote: evt.offlineCheckInNote ?? "",
       requirementsText: evt.requirements.join("\n"),
       agenda: evt.agenda.length > 0 ? evt.agenda : [],
@@ -207,6 +211,7 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
           meetingUrl: access.meetingUrl || prev.meetingUrl,
           meetingPasscode: access.meetingPasscode || "",
           accessInstructions: access.accessInstructions || "",
+          googleMapsUrl: access.googleMapsUrl || "",
         }));
       }
     } catch {
@@ -219,6 +224,11 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
     setSaving(true);
     setError(null);
     try {
+      const mapsUrlTrimmed = form.googleMapsUrl.trim();
+      if (mapsUrlTrimmed && !/^https?:\/\//i.test(mapsUrlTrimmed)) {
+        throw new Error("Link Google Maps harus diawali dengan https:// atau http://");
+      }
+
       const parsedPrice = Math.max(0, Number(form.ticketPrice) || 0);
       const parsedQuota = form.ticketQuota.trim()
         ? Math.max(0, Math.round(Number(form.ticketQuota) || 0))
@@ -266,16 +276,19 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
       if (
         savedId &&
         (form.format === "Online" ||
+          form.format === "Offline" ||
           form.format === "Hybrid" ||
           form.meetingUrl.trim() ||
           form.meetingPasscode.trim() ||
-          form.accessInstructions.trim())
+          form.accessInstructions.trim() ||
+          mapsUrlTrimmed)
       ) {
         await saveAdminEventMeetingAccess(savedId, {
           meetingPlatform: form.meetingPlatform || "Zoom",
           meetingUrl: form.meetingUrl.trim(),
           meetingPasscode: form.meetingPasscode.trim(),
           accessInstructions: form.accessInstructions.trim(),
+          googleMapsUrl: mapsUrlTrimmed,
         });
       }
 
@@ -695,19 +708,41 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
                   )}
 
                   {(form.format === "Offline" || form.format === "Hybrid") && (
-                    <div className="border-t border-brand-200/70 pt-3">
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Instruksi Registrasi Ulang Offline (Ditampilkan di Kartu Peserta Digital)
-                      </label>
-                      <input
-                        type="text"
-                        value={form.offlineCheckInNote}
-                        onChange={(e) =>
-                          setForm({ ...form, offlineCheckInNote: e.target.value })
-                        }
-                        placeholder="Meja registrasi ulang dibuka pukul 08:30 WIB di lobi aula."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                      />
+                    <div className="space-y-3 border-t border-brand-200/70 pt-3">
+                      <p className="text-xs font-semibold text-emerald-900">
+                        Akses Lokasi Offline &amp; Registrasi Ulang (hanya terbuka bagi pemegang tiket Terkonfirmasi)
+                      </p>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Link Google Maps Lokasi Acara (Opsional)
+                        </label>
+                        <input
+                          type="url"
+                          value={form.googleMapsUrl}
+                          onChange={(e) =>
+                            setForm({ ...form, googleMapsUrl: e.target.value })
+                          }
+                          placeholder="https://maps.app.goo.gl/... atau https://www.google.com/maps/..."
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Peserta event offline dengan tiket terkonfirmasi dapat langsung membuka peta arah lokasi ini dari halaman event dan Kartu Peserta Digital.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Instruksi Registrasi Ulang Offline (Ditampilkan di Kartu Peserta Digital)
+                        </label>
+                        <input
+                          type="text"
+                          value={form.offlineCheckInNote}
+                          onChange={(e) =>
+                            setForm({ ...form, offlineCheckInNote: e.target.value })
+                          }
+                          placeholder="Meja registrasi ulang dibuka pukul 08:30 WIB di lobi aula."
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -862,7 +897,7 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
           )}
 
           {loading ? (
-            <p className="text-sm text-slate-500">Memuat daftar event...</p>
+            <AdminListCardsSkeleton rows={4} withThumbnail />
           ) : (
             <div className="space-y-3">
               {items.map((evt) => {
@@ -1026,7 +1061,7 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
           </div>
 
           {ticketsLoading ? (
-            <p className="text-sm text-slate-500">Memuat data tiket event...</p>
+            <AdminListCardsSkeleton rows={4} />
           ) : filteredTickets.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
               Belum ada tiket peserta yang sesuai filter ini.

@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { BelajarPaymentsTab } from "./BelajarPaymentsTab";
 import { StarRatingDisplay } from "../belajar/CourseReviewModal";
+import {
+  AdminListCardsSkeleton,
+  AdminTableSkeleton,
+} from "../shared/Skeleton";
 import { useSiteData } from "../../context/SiteDataContext";
 import {
   createAdminBelajarCourse,
@@ -443,7 +447,11 @@ export function BelajarManager({ token }: { token: string }) {
       )}
 
       {loading ? (
-        <div className="h-40 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        subTab === "enrollments" || subTab === "payments" ? (
+          <AdminTableSkeleton columns={5} rows={4} />
+        ) : (
+          <AdminListCardsSkeleton rows={3} />
+        )
       ) : (
         <>
           {subTab === "courses" && (

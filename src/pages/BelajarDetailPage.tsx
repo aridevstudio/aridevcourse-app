@@ -19,6 +19,7 @@ import {
   CourseReviewForm,
   StarRatingDisplay,
 } from "../components/belajar/CourseReviewModal";
+import { BelajarDetailSkeleton } from "../components/shared/Skeleton";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import {
@@ -137,11 +138,7 @@ export function BelajarDetailPage() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-      </div>
-    );
+    return <BelajarDetailSkeleton />;
   }
 
   if (error || !course) {

@@ -17,6 +17,7 @@ import {
   adminUpdate,
 } from "../../lib/api";
 import { formatRupiah } from "../../lib/utils";
+import { AdminTableSkeleton } from "../shared/Skeleton";
 import { ImageUploadField } from "./ImageUploadField";
 
 interface CoursesManagerProps {
@@ -643,7 +644,7 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-500">Memuat daftar program...</p>
+        <AdminTableSkeleton columns={5} rows={5} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[700px] text-left text-sm">

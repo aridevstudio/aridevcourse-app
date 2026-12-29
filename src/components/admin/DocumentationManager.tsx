@@ -8,6 +8,7 @@ import {
   adminUpdate,
   type DocumentationRecord,
 } from "../../lib/api";
+import { AdminMediaGridSkeleton } from "../shared/Skeleton";
 import { ImageUploadField } from "./ImageUploadField";
 
 interface DocumentationManagerProps {
@@ -361,7 +362,7 @@ export function DocumentationManager({
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-500">Memuat daftar dokumentasi...</p>
+        <AdminMediaGridSkeleton variant="gallery" count={6} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((item) => (

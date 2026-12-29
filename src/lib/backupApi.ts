@@ -188,10 +188,10 @@ export const BACKUP_COLLECTIONS: BackupCollectionMeta[] = [
   },
   {
     name: "event_meeting_access",
-    label: "Akses Meeting Event Online",
+    label: "Akses Meeting & Google Maps Event",
     group: "Konten Website",
     idField: "eventId",
-    description: "Link Zoom/Google Meet privat per event.",
+    description: "Link Zoom/Google Meet & link Google Maps lokasi privat per event.",
   },
   {
     name: "event_tickets",
@@ -1096,6 +1096,7 @@ function normalizeDocForWrite(
         meetingUrl: String(cleaned.meetingUrl ?? "").slice(0, 500),
         meetingPasscode: String(cleaned.meetingPasscode ?? "").slice(0, 100),
         accessInstructions: String(cleaned.accessInstructions ?? "").slice(0, 1000),
+        googleMapsUrl: String(cleaned.googleMapsUrl ?? "").slice(0, 800),
         updatedAt: serverTimestamp(),
       };
       return isExisting ? { kind: "update", data } : { kind: "create", data };

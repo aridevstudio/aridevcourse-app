@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ProofPreviewModal } from "../belajar/ProofPreviewModal";
+import { AdminTableSkeleton } from "../shared/Skeleton";
 import {
   fetchAdminBelajarPayments,
   fetchBelajarPaymentInfo,
@@ -327,7 +328,7 @@ export function BelajarPaymentsTab({
       )}
 
       {loading ? (
-        <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        <AdminTableSkeleton columns={5} rows={4} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">

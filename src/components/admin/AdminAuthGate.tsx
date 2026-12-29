@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   signInAdminWithGoogle,
   subscribeFirebaseAuth,
 } from "../../lib/firebaseAuth";
 import { ADMIN_EMAIL, isCurrentUserAdmin } from "../../lib/firebaseDb";
+import { AdminAuthCheckingSkeleton } from "../shared/Skeleton";
 
 interface AdminAuthGateProps {
   onAuthenticated: (token: string, adminLabel: string) => void;
@@ -91,9 +92,7 @@ export function AdminAuthGate({ onAuthenticated }: AdminAuthGateProps) {
           </div>
 
           {checking ? (
-            <div className="flex items-center justify-center py-10 text-slate-500">
-              <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-            </div>
+            <AdminAuthCheckingSkeleton />
           ) : (
             <div className="mt-6 space-y-4">
               <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs leading-relaxed text-emerald-900">

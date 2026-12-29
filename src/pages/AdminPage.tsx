@@ -35,6 +35,7 @@ import { MentorsManager } from "../components/admin/MentorsManager";
 import { ReportsManager } from "../components/admin/ReportsManager";
 import { SettingsManager } from "../components/admin/SettingsManager";
 import { UsersManager } from "../components/admin/UsersManager";
+import { AdminOverviewSkeleton } from "../components/shared/Skeleton";
 import { useSiteData } from "../context/SiteDataContext";
 import {
   downloadAdminBackup,
@@ -93,6 +94,7 @@ export function AdminPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
@@ -104,6 +106,7 @@ export function AdminPage() {
 
   const loadOverview = useCallback(async () => {
     if (!token) return;
+    setOverviewLoading(true);
     try {
       const res = await fetchAdminOverview(token);
       setOverview(res);
@@ -112,6 +115,8 @@ export function AdminPage() {
       setOverviewError(
         formatReadableError(err, "Gagal memuat ringkasan dashboard dari Firebase Firestore.")
       );
+    } finally {
+      setOverviewLoading(false);
     }
   }, [token]);
 
@@ -425,7 +430,11 @@ export function AdminPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+                {overviewLoading && !overview ? (
+                  <AdminOverviewSkeleton />
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
                   {[
                     {
                       label: "Program & Kursus",
@@ -588,6 +597,8 @@ export function AdminPage() {
                     </p>
                   )}
                 </div>
+                  </>
+                )}
               </div>
             )}
 

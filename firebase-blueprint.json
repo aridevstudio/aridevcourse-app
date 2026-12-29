@@ -386,7 +386,7 @@
     },
     "EventMeetingAccess": {
       "title": "EventMeetingAccess",
-      "description": "Protected online meeting link (Zoom/Google Meet) unlocked only after ticket confirmation.",
+      "description": "Protected event access details (Zoom/Google Meet link for online/hybrid and Google Maps venue link for offline/hybrid), unlocked only after ticket confirmation.",
       "type": "object",
       "properties": {
         "eventId": { "type": "string", "maxLength": 128 },
@@ -394,6 +394,7 @@
         "meetingUrl": { "type": "string", "maxLength": 500 },
         "meetingPasscode": { "type": "string", "maxLength": 100 },
         "accessInstructions": { "type": "string", "maxLength": 1000 },
+        "googleMapsUrl": { "type": "string", "maxLength": 800 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["eventId", "meetingPlatform", "meetingUrl", "meetingPasscode", "accessInstructions", "updatedAt"]

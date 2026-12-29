@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Play, Search, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { StarRatingDisplay } from "../components/belajar/CourseReviewModal";
+import {
+  CourseCardSkeleton,
+  HeroSpotlightSkeleton,
+  Skeleton,
+} from "../components/shared/Skeleton";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import {
   fetchBelajarCourses,
@@ -23,7 +28,14 @@ function CourseThumbnail({
   title: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const safe = !failed && isSafeDisplayUrl(src) ? src : "";
+
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(Boolean(imgRef.current?.complete && imgRef.current.naturalWidth > 0));
+  }, [src]);
 
   if (!safe) {
     return (
@@ -37,13 +49,25 @@ function CourseThumbnail({
   }
 
   return (
-    <img
-      src={safe}
-      alt={alt}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-    />
+    <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+      {!loaded && (
+        <Skeleton className="pointer-events-none absolute inset-0 h-full w-full rounded-none" />
+      )}
+      <img
+        ref={imgRef}
+        src={safe}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          setFailed(true);
+          setLoaded(true);
+        }}
+        className={`h-full w-full object-cover transition-all duration-300 group-hover:scale-[1.03] ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </div>
   );
 }
 
@@ -165,7 +189,11 @@ export function BelajarCatalogPage() {
               </div>
             </div>
 
-            {featured && (
+            {loading && !featured ? (
+              <div className="lg:col-span-6">
+                <HeroSpotlightSkeleton />
+              </div>
+            ) : featured ? (
               <div className="lg:col-span-6">
                 <Link
                   to={`/belajar/${featured.slug}`}
@@ -215,7 +243,7 @@ export function BelajarCatalogPage() {
                   </div>
                 </Link>
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       </section>
@@ -293,13 +321,8 @@ export function BelajarCatalogPage() {
         </div>
 
         {loading && (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white"
-              />
-            ))}
+          <div className="mt-8">
+            <CourseCardSkeleton count={4} />
           </div>
         )}
 

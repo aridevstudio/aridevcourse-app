@@ -9,6 +9,7 @@ import {
   type CertificateRenderData,
   type CertificateTemplateConfig,
 } from "../../lib/certificateApi";
+import { CanvasPreviewSkeleton } from "../shared/Skeleton";
 
 interface CertificatePreviewModalProps {
   data: CertificateRenderData;
@@ -173,9 +174,7 @@ export function CertificatePreviewModal({
 
         <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4 sm:p-6">
           {loading ? (
-            <div className="py-20 text-sm text-slate-500">
-              Menyiapkan sertifikat dengan blanko terbaru...
-            </div>
+            <CanvasPreviewSkeleton variant="certificate" />
           ) : (
             <canvas
               ref={canvasRef}

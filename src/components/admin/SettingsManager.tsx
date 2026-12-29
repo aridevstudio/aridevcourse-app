@@ -5,6 +5,7 @@ import {
   updateAdminSettings,
   type SiteSettingsRecord,
 } from "../../lib/api";
+import { AdminFormSkeleton } from "../shared/Skeleton";
 
 interface SettingsManagerProps {
   token: string;
@@ -64,7 +65,7 @@ export function SettingsManager({ token, onDataChange }: SettingsManagerProps) {
   }
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Memuat pengaturan perusahaan...</p>;
+    return <AdminFormSkeleton fields={10} />;
   }
 
   return (

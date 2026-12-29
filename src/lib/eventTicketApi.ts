@@ -35,6 +35,7 @@ export interface EventMeetingAccess {
   meetingUrl: string;
   meetingPasscode: string;
   accessInstructions: string;
+  googleMapsUrl?: string;
   updatedAt: string;
 }
 
@@ -363,6 +364,7 @@ export async function fetchUnlockedEventMeetingAccess(
       meetingUrl: String(raw.meetingUrl ?? ""),
       meetingPasscode: String(raw.meetingPasscode ?? ""),
       accessInstructions: String(raw.accessInstructions ?? ""),
+      googleMapsUrl: String(raw.googleMapsUrl ?? ""),
       updatedAt: toIsoString(raw.updatedAt),
     };
   } catch {
@@ -408,6 +410,7 @@ export async function fetchAdminEventMeetingAccess(
       meetingUrl: String(raw.meetingUrl ?? ""),
       meetingPasscode: String(raw.meetingPasscode ?? ""),
       accessInstructions: String(raw.accessInstructions ?? ""),
+      googleMapsUrl: String(raw.googleMapsUrl ?? ""),
       updatedAt: toIsoString(raw.updatedAt),
     };
   } catch (error) {
@@ -422,6 +425,7 @@ export async function saveAdminEventMeetingAccess(
     meetingUrl: string;
     meetingPasscode: string;
     accessInstructions: string;
+    googleMapsUrl?: string;
   }
 ): Promise<void> {
   try {
@@ -431,6 +435,7 @@ export async function saveAdminEventMeetingAccess(
       meetingUrl: payload.meetingUrl.trim().slice(0, 500),
       meetingPasscode: payload.meetingPasscode.trim().slice(0, 100),
       accessInstructions: payload.accessInstructions.trim().slice(0, 1000),
+      googleMapsUrl: (payload.googleMapsUrl ?? "").trim().slice(0, 800),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -567,29 +572,78 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function truncateToWidth(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const ellipsis = "…";
+  let out = text;
+  while (out.length > 0 && ctx.measureText(`${out}${ellipsis}`).width > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return out ? `${out.trimEnd()}${ellipsis}` : ellipsis;
+}
+
 function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    const candidate = line ? `${line} ${w}` : w;
-    if (ctx.measureText(candidate).width > maxWidth && line) {
-      lines.push(line);
-      line = w;
-      if (lines.length >= maxLines) break;
+  const cleaned = text.trim().replace(/\s+/g, " ");
+  if (!cleaned) return [];
+
+  // Split into words, breaking ultra-long tokens (like emails/codes) cleanly if they exceed maxWidth
+  const rawWords = cleaned.split(" ");
+  const tokens: string[] = [];
+  for (const word of rawWords) {
+    if (ctx.measureText(word).width <= maxWidth) {
+      tokens.push(word);
     } else {
-      line = candidate;
+      let chunk = "";
+      for (const ch of word) {
+        if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+          tokens.push(chunk);
+          chunk = ch;
+        } else {
+          chunk += ch;
+        }
+      }
+      if (chunk) tokens.push(chunk);
     }
   }
-  if (line && lines.length < maxLines) {
-    lines.push(line);
+
+  const lines: string[] = [];
+  let current = "";
+  let idx = 0;
+
+  while (idx < tokens.length) {
+    const token = tokens[idx];
+    const candidate = current ? `${current} ${token}` : token;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+      idx++;
+    } else {
+      if (!current) {
+        current = token;
+        idx++;
+      }
+      if (lines.length + 1 >= maxLines) {
+        const rest = [current, ...tokens.slice(idx)].join(" ");
+        lines.push(truncateToWidth(ctx, rest, maxWidth));
+        return lines;
+      }
+      lines.push(current);
+      current = "";
+    }
   }
-  return lines;
+
+  if (current) {
+    lines.push(
+      lines.length + 1 > maxLines
+        ? truncateToWidth(ctx, current, maxWidth)
+        : current
+    );
+  }
+  return lines.slice(0, maxLines);
 }
 
 export async function renderEventTicketCardToCanvas(
@@ -616,7 +670,7 @@ export async function renderEventTicketCardToCanvas(
   ctx.strokeStyle = "#cbd5e1";
   ctx.stroke();
 
-  // Left emerald brand accent panel header
+  // Top emerald brand accent panel header
   ctx.save();
   drawRoundedRect(ctx, 24, 24, w - 48, 136, 28);
   ctx.clip();
@@ -629,22 +683,22 @@ export async function renderEventTicketCardToCanvas(
 
   // Header copy
   ctx.fillStyle = "#34d399";
-  ctx.font = "700 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("KARTU PESERTA DIGITAL · REGISTRASI ULANG EVENT", 64, 72);
+  ctx.fillText("KARTU PESERTA DIGITAL · REGISTRASI ULANG EVENT", 64, 70, 740);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 30px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("PT ARIDEV STUDIO CREATIVE", 64, 120);
+  ctx.fillText("PT ARIDEV STUDIO CREATIVE", 64, 118, 740);
 
   // Format badge top right
   ctx.textAlign = "right";
   ctx.fillStyle = "#a7f3d0";
-  ctx.font = "700 18px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(`FORMAT: ${ticket.eventFormat.toUpperCase()}`, w - 64, 72);
+  ctx.font = "700 17px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.fillText(`FORMAT: ${ticket.eventFormat.toUpperCase()}`, w - 64, 70, 320);
   ctx.fillStyle = "#ffffff";
   ctx.font = "700 22px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(ticket.ticketCode, w - 64, 118);
+  ctx.fillText(ticket.ticketCode, w - 64, 118, 320);
 
   // Vertical perforation divider before QR zone
   const splitX = 870;
@@ -658,80 +712,112 @@ export async function renderEventTicketCardToCanvas(
   ctx.stroke();
   ctx.restore();
 
-  // Event Title & Meta (Left Body)
+  // Left area columns with strict non-overlapping gutters
+  const col1X = 64;
+  const col1W = 356; // 64..420
+  const col2X = 448; // 28px gutter after col1
+  const col2W = splitX - col2X - 36; // 448..834 (386px wide, 36px margin before dashed line)
+  const fullLeftW = splitX - col1X - 36; // 770px wide
+
+  // Section 1: Event Title
   ctx.textAlign = "left";
   ctx.fillStyle = "#047857";
-  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("NAMA KEGIATAN", 64, 212);
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 28px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const titleLines = wrapLines(ctx, ticket.eventTitle, splitX - 110, 2);
-  let curY = 250;
-  for (const line of titleLines) {
-    ctx.fillText(line, 64, curY);
-    curY += 36;
-  }
-
-  // Schedule & Location
-  const infoY = 342;
-  ctx.fillStyle = "#64748b";
-  ctx.font = "600 15px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("JADWAL PELAKSANAAN", 64, infoY);
-  ctx.fillText("LOKASI KEGIATAN", 440, infoY);
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "700 19px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(
-    `${ticket.eventDate}${ticket.eventTime ? ` · ${ticket.eventTime}` : ""}`,
-    64,
-    infoY + 28
-  );
-
-  ctx.font = "600 18px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const locLines = wrapLines(ctx, ticket.eventLocation || "Sukabumi", 380, 2);
-  locLines.forEach((l, i) => {
-    ctx.fillText(l, 440, infoY + 28 + i * 24);
-  });
-
-  // Divider
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(64, 434);
-  ctx.lineTo(splitX - 40, 434);
-  ctx.stroke();
-
-  // Participant Details
-  ctx.fillStyle = "#64748b";
-  ctx.font = "600 15px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("NAMA PESERTA", 64, 472);
-  ctx.fillText("EMAIL TERDAFTAR", 440, 472);
+  ctx.font = "700 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("NAMA KEGIATAN", col1X, 200, fullLeftW);
 
   ctx.fillStyle = "#0f172a";
   ctx.font = "800 26px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText(ticket.studentName.slice(0, 34), 64, 506);
+  const titleLines = wrapLines(ctx, ticket.eventTitle, fullLeftW, 2);
+  const titleStartY = 236;
+  const titleLineH = 34;
+  titleLines.forEach((line, idx) => {
+    ctx.fillText(line, col1X, titleStartY + idx * titleLineH, fullLeftW);
+  });
+  const titleBottomY = titleStartY + Math.max(0, titleLines.length - 1) * titleLineH;
 
-  ctx.font = "500 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  // Section 2: Schedule (Col 1) & Location (Col 2)
+  const row1LabelY = Math.max(296, titleBottomY + 34);
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("JADWAL PELAKSANAAN", col1X, row1LabelY, col1W);
+  ctx.fillText("LOKASI KEGIATAN", col2X, row1LabelY, col2W);
+
+  const row1ValY = row1LabelY + 26;
+  const row1LineH = 24;
+
+  const scheduleText = `${ticket.eventDate}${ticket.eventTime ? ` · ${ticket.eventTime}` : ""}`;
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "700 17px 'JetBrains Mono', ui-monospace, monospace";
+  const scheduleLines = wrapLines(ctx, scheduleText || "-", col1W, 2);
+  scheduleLines.forEach((line, idx) => {
+    ctx.fillText(line, col1X, row1ValY + idx * row1LineH, col1W);
+  });
+
+  ctx.font = "600 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const locLines = wrapLines(ctx, ticket.eventLocation || "Sukabumi", col2W, 2);
+  locLines.forEach((line, idx) => {
+    ctx.fillText(line, col2X, row1ValY + idx * row1LineH, col2W);
+  });
+
+  const row1LineCount = Math.max(scheduleLines.length, locLines.length, 1);
+  const row1BottomY = row1ValY + (row1LineCount - 1) * row1LineH;
+
+  // Horizontal Divider
+  const dividerY = Math.max(388, row1BottomY + 24);
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(col1X, dividerY);
+  ctx.lineTo(splitX - 36, dividerY);
+  ctx.stroke();
+
+  // Section 3: Participant Details (Col 1 & Col 2)
+  const row2LabelY = dividerY + 32;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("NAMA PESERTA", col1X, row2LabelY, col1W);
+  ctx.fillText("EMAIL TERDAFTAR", col2X, row2LabelY, col2W);
+
+  const row2ValY = row2LabelY + 28;
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 22px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const nameLines = wrapLines(ctx, ticket.studentName || "Peserta", col1W, 2);
+  nameLines.forEach((line, idx) => {
+    ctx.fillText(line, col1X, row2ValY + idx * 28, col1W);
+  });
+
+  ctx.font = "500 17px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.fillStyle = "#334155";
-  ctx.fillText(ticket.studentEmail.slice(0, 40), 440, 504);
+  const emailLines = wrapLines(ctx, ticket.studentEmail || "-", col2W, 2);
+  emailLines.forEach((line, idx) => {
+    ctx.fillText(line, col2X, row2ValY + idx * 24, col2W);
+  });
 
-  // Check-in & Ticket Status Footer
-  drawRoundedRect(ctx, 64, 548, splitX - 104, 108, 16);
+  const row2BottomY = Math.max(
+    row2ValY + Math.max(0, nameLines.length - 1) * 28,
+    row2ValY + Math.max(0, emailLines.length - 1) * 24
+  );
+
+  // Check-in & Ticket Status Footer Box
+  const footerTop = Math.max(528, row2BottomY + 26);
+  const footerHeight = Math.min(132, h - 52 - footerTop);
+  drawRoundedRect(ctx, col1X, footerTop, fullLeftW, footerHeight, 16);
   ctx.fillStyle = ticket.checkedInAt ? "#ecfdf5" : "#f8fafc";
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = ticket.checkedInAt ? "#6ee7b7" : "#e2e8f0";
   ctx.stroke();
 
+  const footerTextW = fullLeftW - 44;
   ctx.fillStyle = ticket.checkedInAt ? "#065f46" : "#0f172a";
-  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.fillText(
     ticket.checkedInAt
       ? "STATUS: SUDAH REGISTRASI ULANG (HADIR)"
       : "INSTRUKSI REGISTRASI ULANG DI LOKASI",
-    86,
-    584
+    col1X + 22,
+    footerTop + 34,
+    footerTextW
   );
 
   ctx.fillStyle = "#475569";
@@ -740,16 +826,16 @@ export async function renderEventTicketCardToCanvas(
     ? `Terverifikasi hadir pada ${new Date(ticket.checkedInAt).toLocaleString("id-ID")}`
     : offlineCheckInNote?.trim() ||
       "Tunjukkan QR Code atau kode tiket kepada panitia di meja registrasi ulang.";
-  const noteLines = wrapLines(ctx, noteText, splitX - 150, 2);
+  const noteLines = wrapLines(ctx, noteText, footerTextW, 2);
   noteLines.forEach((l, i) => {
-    ctx.fillText(l, 86, 614 + i * 21);
+    ctx.fillText(l, col1X + 22, footerTop + 64 + i * 22, footerTextW);
   });
 
   // Right Side: QR Code Box
-  const qrBoxSize = 270;
+  const qrBoxSize = 264;
   const qrCenterX = splitX + (w - 24 - splitX) / 2;
   const qrLeft = qrCenterX - qrBoxSize / 2;
-  const qrTop = 212;
+  const qrTop = 204;
 
   drawRoundedRect(ctx, qrLeft - 14, qrTop - 14, qrBoxSize + 28, qrBoxSize + 28, 20);
   ctx.fillStyle = "#ffffff";
@@ -769,15 +855,15 @@ export async function renderEventTicketCardToCanvas(
   ctx.textAlign = "center";
   ctx.fillStyle = "#64748b";
   ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("KODE TIKET PESERTA", qrCenterX, qrTop + qrBoxSize + 44);
+  ctx.fillText("KODE TIKET PESERTA", qrCenterX, qrTop + qrBoxSize + 50, 340);
 
   ctx.fillStyle = "#022c22";
   ctx.font = "800 32px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(ticket.ticketCode, qrCenterX, qrTop + qrBoxSize + 84);
+  ctx.fillText(ticket.ticketCode, qrCenterX, qrTop + qrBoxSize + 92, 340);
 
   ctx.fillStyle = "#047857";
-  ctx.font = "700 14px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("SCAN / SEBUTKAN KODE SAAT CHECK-IN", qrCenterX, qrTop + qrBoxSize + 118);
+  ctx.font = "700 13px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText("SCAN / SEBUTKAN KODE SAAT CHECK-IN", qrCenterX, qrTop + qrBoxSize + 128, 340);
 }
 
 export async function generateEventTicketQrDataUrl(ticketCode: string): Promise<string> {

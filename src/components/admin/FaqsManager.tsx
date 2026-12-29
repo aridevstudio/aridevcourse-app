@@ -7,6 +7,7 @@ import {
   adminUpdate,
   type FaqRecord,
 } from "../../lib/api";
+import { AdminListCardsSkeleton } from "../shared/Skeleton";
 
 interface FaqsManagerProps {
   token: string;
@@ -213,7 +214,7 @@ export function FaqsManager({ token, onDataChange }: FaqsManagerProps) {
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Memuat daftar FAQ...</p>
+        <AdminListCardsSkeleton rows={4} />
       ) : (
         <div className="space-y-3">
           {items.map((item) => (

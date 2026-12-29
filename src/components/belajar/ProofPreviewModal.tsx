@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 import { fetchAuthorizedProofBlob } from "../../lib/belajarApi";
+import { CanvasPreviewSkeleton } from "../shared/Skeleton";
 
 interface ProofPreviewModalProps {
   url: string;
@@ -101,7 +102,7 @@ export function ProofPreviewModal({
 
         <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4">
           {loading ? (
-            <div className="py-16 text-sm text-slate-500">Memuat berkas bukti pembayaran...</div>
+            <CanvasPreviewSkeleton variant="proof" />
           ) : error ? (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
               {error}
