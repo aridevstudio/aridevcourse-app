@@ -275,7 +275,7 @@ export function EventDetailPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-xl border border-slate-800">
+              <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-slate-800 lg:ml-auto lg:mr-0">
                 <ArtworkThumbnail
                   src={event.poster}
                   webSrc={event.posterWebSrc}
@@ -284,11 +284,7 @@ export function EventDetailPage() {
                   title={event.title}
                   variant="event"
                   accent="navy"
-                  aspectClass={
-                    event.posterFit === "contain"
-                      ? "aspect-[4/5]"
-                      : "aspect-[4/3]"
-                  }
+                  aspectClass="aspect-square"
                   fit={event.posterFit}
                   objectPosition={event.posterPosition}
                   priority

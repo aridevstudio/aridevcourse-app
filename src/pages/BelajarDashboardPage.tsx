@@ -530,7 +530,7 @@ export function BelajarDashboardPage() {
                             }
                             alt={item.courseTitle}
                             referrerPolicy="no-referrer"
-                            className="aspect-video w-full object-cover"
+                            className="aspect-square w-full object-cover"
                           />
                           <div className="flex flex-1 flex-col justify-between p-5">
                             <div>

@@ -8,6 +8,7 @@ interface ImageUploadFieldProps {
   onChange: (url: string) => void;
   token: string;
   hint?: string;
+  targetSize?: { width: number; height: number; fit?: "cover" | "contain" };
 }
 
 export function ImageUploadField({
@@ -15,8 +16,17 @@ export function ImageUploadField({
   value,
   onChange,
   token,
-  hint = "JPEG, PNG, atau WebP (maks. 5 MB), atau tempel URL gambar.",
+  targetSize,
+  hint,
 }: ImageUploadFieldProps) {
+  const isSquare = Boolean(targetSize && targetSize.width === targetSize.height);
+  const resolvedHint =
+    hint ??
+    (targetSize
+      ? `Otomatis disesuaikan ke ${targetSize.width} × ${targetSize.height} px (rasio ${
+          isSquare ? "1:1" : `${targetSize.width}:${targetSize.height}`
+        }). JPEG, PNG, atau WebP (maks. 5 MB), atau tempel URL gambar.`
+      : "JPEG, PNG, atau WebP (maks. 5 MB), atau tempel URL gambar.");
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +53,7 @@ export function ImageUploadField({
         reader.onerror = () => reject(new Error("Gagal membaca berkas gambar."));
         reader.readAsDataURL(file);
       });
-      const result = await uploadAdminImage(token, dataUrl);
+      const result = await uploadAdminImage(token, dataUrl, targetSize);
       onChange(result.url);
     } catch (err) {
       setError(
@@ -62,12 +72,18 @@ export function ImageUploadField({
       </label>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="flex h-24 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+        <div
+          className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${
+            isSquare ? "h-24 w-24" : "h-24 w-32"
+          }`}
+        >
           {value ? (
             <img
               src={value}
               alt="Pratinjau gambar"
-              className="h-full w-full object-cover"
+              className={`h-full w-full ${
+                targetSize?.fit === "contain" ? "object-contain p-1" : "object-cover"
+              }`}
             />
           ) : (
             <ImageIcon className="h-6 w-6 text-slate-400" aria-hidden="true" />
@@ -115,7 +131,7 @@ export function ImageUploadField({
             placeholder="/assets/uploads/... atau https://..."
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none"
           />
-          <p className="text-[11px] text-slate-500">{hint}</p>
+          <p className="text-[11px] text-slate-500">{resolvedHint}</p>
           {error && (
             <p role="alert" className="text-xs font-medium text-red-700">
               {error}

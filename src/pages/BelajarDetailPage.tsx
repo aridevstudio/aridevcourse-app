@@ -227,8 +227,8 @@ export function BelajarDetailPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
-                {trailer?.kind === "iframe" ? (
+              {trailer?.kind === "iframe" ? (
+                <div className="overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
                   <iframe
                     src={trailer.src}
                     title={`Trailer ${course.title}`}
@@ -238,12 +238,16 @@ export function BelajarDetailPage() {
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                   />
-                ) : trailer?.kind === "video" ? (
+                </div>
+              ) : trailer?.kind === "video" ? (
+                <div className="overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
                   <video src={trailer.src} controls className="aspect-video w-full" />
-                ) : (
+                </div>
+              ) : (
+                <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-white/15 bg-slate-900 lg:mr-0 lg:ml-auto">
                   <Link
                     to={`/belajar/${course.slug}/play`}
-                    className="group relative block"
+                    className="group relative block aspect-square w-full"
                   >
                     <img
                       src={
@@ -253,7 +257,7 @@ export function BelajarDetailPage() {
                       }
                       alt={course.title}
                       referrerPolicy="no-referrer"
-                      className="aspect-video w-full object-cover"
+                      className="h-full w-full object-cover"
                     />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors group-hover:bg-black/45">
                       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-brand-950 shadow-lg">
@@ -261,8 +265,8 @@ export function BelajarDetailPage() {
                       </span>
                     </div>
                   </Link>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -29,6 +29,7 @@
         "level": { "type": "string", "maxLength": 60 },
         "levelLabelId": { "type": "string", "maxLength": 60 },
         "duration": { "type": "string", "maxLength": 100 },
+        "totalMeetings": { "type": "number", "minimum": 1, "maximum": 500 },
         "format": { "type": "array" },
         "price": { "type": "number" },
         "learningOutcomes": { "type": "array" },

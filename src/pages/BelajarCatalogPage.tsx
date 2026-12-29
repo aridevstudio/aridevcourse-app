@@ -39,7 +39,7 @@ function CourseThumbnail({
 
   if (!safe) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 p-4 text-center text-white">
+      <div className="flex aspect-square w-full flex-col items-center justify-center bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 p-4 text-center text-white">
         <BookOpen className="h-7 w-7 text-emerald-300" aria-hidden="true" />
         <p className="mt-2 line-clamp-2 text-xs font-semibold text-slate-200">
           {title}
@@ -49,7 +49,7 @@ function CourseThumbnail({
   }
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+    <div className="relative aspect-square w-full overflow-hidden bg-slate-100">
       {!loaded && (
         <Skeleton className="pointer-events-none absolute inset-0 h-full w-full rounded-none" />
       )}
@@ -197,7 +197,7 @@ export function BelajarCatalogPage() {
               <div className="lg:col-span-6">
                 <Link
                   to={`/belajar/${featured.slug}`}
-                  className="group relative flex h-full min-h-[260px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900"
+                  className="group relative mx-auto flex aspect-square w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900 lg:mr-0 lg:ml-auto"
                 >
                   <img
                     src={

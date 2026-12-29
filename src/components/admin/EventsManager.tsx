@@ -474,10 +474,15 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
               </div>
 
               <ImageUploadField
-                label="Poster / Banner Event"
+                label="Poster / Thumbnail Event (1080 × 1080 px)"
                 value={form.poster}
                 onChange={(url) => setForm({ ...form, poster: url })}
                 token={token}
+                targetSize={{
+                  width: 1080,
+                  height: 1080,
+                  fit: "cover",
+                }}
               />
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -909,12 +914,16 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
                     className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="h-16 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                         {(evt.posterWebSrc || evt.poster) && (
                           <img
                             src={evt.posterWebSrc || evt.poster}
                             alt={evt.title}
-                            className="h-full w-full object-cover"
+                            className={`h-full w-full ${
+                              evt.posterFit === "contain"
+                                ? "object-contain p-0.5"
+                                : "object-cover"
+                            }`}
                           />
                         )}
                       </div>

@@ -106,7 +106,7 @@ export function FeaturedCourses() {
                 key={i}
                 className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white"
               >
-                <Skeleton className="aspect-[4/3] w-full rounded-none" />
+                <Skeleton className="aspect-square w-full rounded-none" />
                 <div className="space-y-3 p-6">
                   <Skeleton className="h-3 w-32" />
                   <Skeleton className="h-5 w-4/5" />

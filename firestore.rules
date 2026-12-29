@@ -131,6 +131,7 @@ service cloud.firestore {
         isOptionalString(data, 'level', 60) &&
         isOptionalString(data, 'levelLabelId', 60) &&
         isOptionalString(data, 'duration', 100) &&
+        (!('totalMeetings' in data) || data.totalMeetings == null || (data.totalMeetings is number && data.totalMeetings >= 1 && data.totalMeetings <= 500)) &&
         isOptionalString(data, 'instructorId', 128) &&
         isOptionalList(data, 'format', 10) &&
         isOptionalList(data, 'learningOutcomes', 30) &&

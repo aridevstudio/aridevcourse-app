@@ -185,3 +185,75 @@ export async function compressImageDataUrl(
 
   return { dataUrl: out, mime: "image/jpeg" };
 }
+
+/**
+ * Resizes and crops (or letterbox-fits) an image to exact pixel dimensions (e.g. 1080x1080)
+ * while compressing JPEG quality to fit safely inside Firestore document limits.
+ */
+export async function resizeImageToExactDataUrl(
+  dataUrl: string,
+  targetWidth: number,
+  targetHeight: number,
+  maxBytes = 420_000,
+  fit: "cover" | "contain" = "cover"
+): Promise<{ dataUrl: string; mime: "image/jpeg"; width: number; height: number }> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Berkas gambar tidak valid atau rusak."));
+    image.src = dataUrl;
+  });
+
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const safeW = Math.max(1, Math.round(targetWidth));
+  const safeH = Math.max(1, Math.round(targetHeight));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = safeW;
+  canvas.height = safeH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Browser tidak mendukung pemrosesan gambar.");
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, safeW, safeH);
+
+  if (fit === "contain") {
+    const ratio = Math.min(safeW / srcW, safeH / srcH);
+    const drawW = srcW * ratio;
+    const drawH = srcH * ratio;
+    const dx = (safeW - drawW) / 2;
+    const dy = (safeH - drawH) / 2;
+    ctx.drawImage(img, 0, 0, srcW, srcH, dx, dy, drawW, drawH);
+  } else {
+    const srcRatio = srcW / srcH;
+    const targetRatio = safeW / safeH;
+    let cropW = srcW;
+    let cropH = srcH;
+    let sx = 0;
+    let sy = 0;
+    if (srcRatio > targetRatio) {
+      cropW = srcH * targetRatio;
+      sx = (srcW - cropW) / 2;
+    } else if (srcRatio < targetRatio) {
+      cropH = srcW / targetRatio;
+      sy = (srcH - cropH) / 2;
+    }
+    ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, safeW, safeH);
+  }
+
+  let quality = 0.86;
+  let out = canvas.toDataURL("image/jpeg", quality);
+  while (out.length > maxBytes && quality > 0.25) {
+    quality = Math.max(0.25, quality - 0.08);
+    out = canvas.toDataURL("image/jpeg", quality);
+  }
+
+  if (out.length > 850_000) {
+    throw new Error("Ukuran gambar terlalu besar setelah dikompresi. Gunakan gambar lebih sederhana.");
+  }
+
+  return { dataUrl: out, mime: "image/jpeg", width: safeW, height: safeH };
+}

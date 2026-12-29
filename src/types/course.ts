@@ -28,6 +28,7 @@ export interface Course {
   level: CourseLevel;
   levelLabelId: string;
   duration: string;
+  totalMeetings?: number | null;
   format: LearningFormat[];
   price?: number;
   learningOutcomes: string[];

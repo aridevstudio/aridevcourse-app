@@ -1,4 +1,4 @@
-import { ArrowRight, Clock, Monitor } from "lucide-react";
+import { ArrowRight, CalendarCheck, Clock, Monitor } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Course } from "../../types/course";
 import { formatCourseLevel, formatRupiah } from "../../lib/utils";
@@ -19,7 +19,7 @@ export function CourseCard({ course }: CourseCardProps) {
           title={course.title}
           variant="course"
           accent={course.visualAccent}
-          aspectClass="aspect-[4/3]"
+          aspectClass="aspect-square"
         />
       </Link>
 
@@ -47,10 +47,22 @@ export function CourseCard({ course }: CourseCardProps) {
           <div className="flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             <span className="font-mono tabular-nums">{course.duration}</span>
+            {typeof course.totalMeetings === "number" && course.totalMeetings > 0 && (
+              <>
+                <span aria-hidden="true" className="text-slate-300">·</span>
+                <span className="font-mono font-medium tabular-nums text-slate-700">
+                  {course.totalMeetings} Pertemuan
+                </span>
+              </>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <Monitor className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             <span>{course.format.join(" / ")}</span>
+          </div>
+          <div className="flex items-start gap-2 pt-0.5 text-[11px] leading-snug text-brand-700">
+            <CalendarCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Jadwal dapat disesuaikan dengan waktu siswa.</span>
           </div>
         </div>
 

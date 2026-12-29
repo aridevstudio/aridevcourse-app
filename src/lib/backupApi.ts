@@ -1194,7 +1194,7 @@ function normalizeDocForWrite(
     case "courses": {
       const data = pickFields(cleaned, [
         "slug", "title", "category", "categorySlug", "pathType", "description", "longDescription",
-        "visualAccent", "level", "levelLabelId", "duration", "format", "price",
+        "visualAccent", "level", "levelLabelId", "duration", "totalMeetings", "format", "price",
         "learningOutcomes", "skillsGained", "curriculum", "targetParticipants",
         "prerequisites", "faqs", "instructorId", "isFeatured", "isSampleCurriculum", "seo",
       ]);
@@ -1202,6 +1202,15 @@ function normalizeDocForWrite(
       data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
       data.title = String(data.title ?? "Program ARIDEV").slice(0, 200) || "Program ARIDEV";
       data.category = String(data.category ?? "Teknologi").slice(0, 100) || "Teknologi";
+      data.totalMeetings =
+        data.totalMeetings === null ||
+        data.totalMeetings === undefined ||
+        data.totalMeetings === ""
+          ? null
+          : (() => {
+              const n = Math.round(Number(data.totalMeetings));
+              return Number.isFinite(n) && n > 0 ? Math.min(500, n) : null;
+            })();
       data.thumbnail = sanitizeMediaUrl(cleaned.thumbnail, 600000);
       data.isPublished = Boolean(cleaned.isPublished);
       return isExisting

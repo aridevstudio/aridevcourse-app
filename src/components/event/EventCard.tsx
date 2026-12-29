@@ -31,7 +31,7 @@ export function EventCard({ event }: EventCardProps) {
           title={event.title}
           variant="event"
           accent="navy"
-          aspectClass="aspect-[4/3]"
+          aspectClass="aspect-square"
           fit={event.posterFit}
           objectPosition={event.posterPosition}
         />

@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { BelajarPaymentsTab } from "./BelajarPaymentsTab";
+import { ImageUploadField } from "./ImageUploadField";
 import { StarRatingDisplay } from "../belajar/CourseReviewModal";
 import {
   AdminListCardsSkeleton,
@@ -580,14 +581,12 @@ export function BelajarManager({ token }: { token: string }) {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Thumbnail URL / Path
-                      </label>
-                      <input
-                        type="text"
+                      <ImageUploadField
+                        label="Thumbnail Kelas Video (1080 × 1080 px)"
                         value={form.thumbnail}
-                        onChange={(e) => setForm({ ...form, thumbnail: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                        onChange={(url) => setForm({ ...form, thumbnail: url })}
+                        token={token}
+                        targetSize={{ width: 1080, height: 1080, fit: "cover" }}
                       />
                     </div>
                     <div>
@@ -698,16 +697,27 @@ export function BelajarManager({ token }: { token: string }) {
                     className="rounded-2xl border border-slate-200 bg-white p-5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div>
-                        <p className="text-base font-bold text-slate-900">
-                          {course.title}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-600 tabular-nums">
-                          {course.category} · {course.level} ·{" "}
-                          {course.price <= 0 ? "Gratis" : formatRupiah(course.price)} ·{" "}
-                          {course.chapterCount} Bab · {course.lessonCount} Video ·{" "}
-                          {course.studentCount} siswa aktif
-                        </p>
+                      <div className="flex items-start gap-3">
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                          {course.thumbnail && (
+                            <img
+                              src={course.thumbnail}
+                              alt={course.title}
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-base font-bold text-slate-900">
+                            {course.title}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-600 tabular-nums">
+                            {course.category} · {course.level} ·{" "}
+                            {course.price <= 0 ? "Gratis" : formatRupiah(course.price)} ·{" "}
+                            {course.chapterCount} Bab · {course.lessonCount} Video ·{" "}
+                            {course.studentCount} siswa aktif
+                          </p>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap gap-2">

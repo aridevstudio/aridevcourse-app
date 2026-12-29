@@ -37,7 +37,7 @@ export function HeroSpotlightSkeleton() {
   return (
     <SkeletonStatus
       label="Memuat kelas unggulan..."
-      className="flex h-full min-h-[260px] flex-col justify-end overflow-hidden rounded-2xl border border-white/15 bg-slate-900 p-6"
+      className="mx-auto flex aspect-square w-full max-w-md flex-col justify-end overflow-hidden rounded-2xl border border-white/15 bg-slate-900 p-6 lg:mr-0 lg:ml-auto"
     >
       <div className="space-y-3">
         <div className="flex items-center gap-2">
@@ -63,7 +63,7 @@ export function CourseCardSkeleton({ count = 4 }: { count?: number }) {
           key={idx}
           className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
         >
-          <Skeleton className="aspect-video w-full rounded-none" />
+          <Skeleton className="aspect-square w-full rounded-none" />
           <div className="flex flex-1 flex-col justify-between p-5">
             <div className="space-y-2.5">
               <Skeleton className="h-3 w-28" />
@@ -104,8 +104,8 @@ export function BelajarDetailSkeleton() {
               </div>
             </div>
             <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
-                <Skeleton tone="dark" className="aspect-video w-full rounded-none" />
+              <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-white/15 bg-slate-900 lg:mr-0 lg:ml-auto">
+                <Skeleton tone="dark" className="aspect-square w-full rounded-none" />
               </div>
             </div>
           </div>
@@ -362,7 +362,7 @@ export function BelajarDashboardSkeleton({
           key={i}
           className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
         >
-          <Skeleton className="aspect-video w-full rounded-none" />
+          <Skeleton className="aspect-square w-full rounded-none" />
           <div className="space-y-3 p-5">
             <Skeleton className="h-3 w-36" />
             <Skeleton className="h-5 w-4/5" />
@@ -551,7 +551,7 @@ export function AdminListCardsSkeleton({
           className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex flex-1 items-start gap-3">
-            {withThumbnail && <Skeleton className="h-16 w-20 shrink-0" />}
+            {withThumbnail && <Skeleton className="h-16 w-16 shrink-0" />}
             <div className="flex-1 space-y-2">
               <Skeleton className="h-3 w-44" />
               <Skeleton className="h-4 w-3/5" />
@@ -755,7 +755,7 @@ export function PublicCatalogSkeleton({
           key={idx}
           className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white"
         >
-          <Skeleton className="aspect-[4/3] w-full rounded-none" />
+          <Skeleton className="aspect-square w-full rounded-none" />
           <div className="space-y-3 p-6">
             <Skeleton className="h-3 w-32" />
             <Skeleton className="h-5 w-4/5" />
@@ -785,7 +785,7 @@ export function PublicDetailSkeleton({ label = "Memuat detail halaman..." }: { l
             <Skeleton className="h-4 w-3/4" />
           </div>
           <div className="lg:col-span-5">
-            <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+            <Skeleton className="mx-auto aspect-square w-full max-w-md rounded-2xl lg:mr-0 lg:ml-auto" />
           </div>
         </div>
       </div>

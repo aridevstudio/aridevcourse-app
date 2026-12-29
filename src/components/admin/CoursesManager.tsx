@@ -33,6 +33,7 @@ type CourseFormState = {
   level: CourseLevel;
   levelLabelId: string;
   duration: string;
+  totalMeetings: string;
   format: LearningFormat[];
   price: string;
   thumbnail: string;
@@ -57,6 +58,7 @@ const EMPTY_COURSE: CourseFormState = {
   level: "Beginner",
   levelLabelId: "Pemula",
   duration: "4 Minggu",
+  totalMeetings: "",
   format: ["Online", "Offline"],
   price: "",
   thumbnail: "",
@@ -133,6 +135,10 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
       level: c.level,
       levelLabelId: c.levelLabelId,
       duration: c.duration,
+      totalMeetings:
+        typeof c.totalMeetings === "number" && c.totalMeetings > 0
+          ? String(c.totalMeetings)
+          : "",
       format: c.format.length > 0 ? c.format : ["Online"],
       price: typeof c.price === "number" ? String(c.price) : "",
       thumbnail: c.thumbnail,
@@ -174,6 +180,12 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
         level: form.level,
         levelLabelId: form.levelLabelId,
         duration: form.duration,
+        totalMeetings: form.totalMeetings.trim()
+          ? (() => {
+              const n = Math.round(Number(form.totalMeetings));
+              return Number.isFinite(n) && n > 0 ? Math.min(500, n) : null;
+            })()
+          : null,
         format: form.format,
         price: form.price.trim() ? Number(form.price.replace(/[^\d]/g, "")) : null,
         thumbnail: form.thumbnail,
@@ -275,10 +287,11 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
           </div>
 
           <ImageUploadField
-            label="Thumbnail / Sampul Kursus"
+            label="Thumbnail / Sampul Kursus & Program (1080 × 1080 px)"
             value={form.thumbnail}
             onChange={(url) => setForm({ ...form, thumbnail: url })}
             token={token}
+            targetSize={{ width: 1080, height: 1080, fit: "cover" }}
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -351,26 +364,46 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Durasi</label>
-              <input
-                type="text"
-                value={form.duration}
-                onChange={(e) => setForm({ ...form, duration: e.target.value })}
-                placeholder="Contoh: 8 Minggu"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Harga (Rp, kosong = Hubungi Kami)</label>
-              <input
-                type="number"
-                min={0}
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })}
-                placeholder="Kosongkan jika konsultasi biaya"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
-              />
+            <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Durasi</label>
+                <input
+                  type="text"
+                  value={form.duration}
+                  onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                  placeholder="Contoh: 8 Minggu"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Total Pertemuan
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  step={1}
+                  value={form.totalMeetings}
+                  onChange={(e) => setForm({ ...form, totalMeetings: e.target.value })}
+                  placeholder="Contoh: 8"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+                <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                  Jadwal dapat disesuaikan dengan waktu siswa.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Harga (Rp, kosong = Hubungi Kami)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  placeholder="Kosongkan jika konsultasi biaya"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
             </div>
 
             <div>
@@ -664,6 +697,9 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
                     <p className="font-semibold text-slate-900">{course.title}</p>
                     <p className="text-xs text-slate-500">
                       {course.category} · {course.curriculum.length} modul
+                      {typeof course.totalMeetings === "number" && course.totalMeetings > 0
+                        ? ` · ${course.totalMeetings} pertemuan`
+                        : ""}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-700">

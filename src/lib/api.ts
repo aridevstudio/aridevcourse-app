@@ -33,6 +33,7 @@ import {
   db,
   generateSafeId,
   handleFirestoreError,
+  resizeImageToExactDataUrl,
   slugify,
   toIsoString,
 } from "./firebaseDb";
@@ -254,6 +255,15 @@ function normalizeResourcePayload(
         level: String(p.level ?? "Beginner").slice(0, 60),
         levelLabelId: String(p.levelLabelId ?? "Pemula").slice(0, 60),
         duration: String(p.duration ?? "").slice(0, 100),
+        totalMeetings:
+          p.totalMeetings === null ||
+          p.totalMeetings === undefined ||
+          p.totalMeetings === ""
+            ? null
+            : (() => {
+                const n = Math.round(Number(p.totalMeetings));
+                return Number.isFinite(n) && n > 0 ? Math.min(500, n) : null;
+              })(),
         format: Array.isArray(p.format) ? p.format.slice(0, 10) : ["Online"],
         price:
           p.price === null || p.price === undefined || p.price === ""
@@ -629,10 +639,27 @@ export async function fetchAdminOverview(_token: string): Promise<AdminOverviewR
 
 export async function uploadAdminImage(
   _token: string,
-  dataUrl: string
-): Promise<{ url: string; mime: string; sizeBytes: number }> {
+  dataUrl: string,
+  options?: { width?: number; height?: number; fit?: "cover" | "contain" }
+): Promise<{ url: string; mime: string; sizeBytes: number; width?: number; height?: number }> {
   if (!/^data:image\/(jpeg|png|webp);base64,/i.test(dataUrl)) {
     throw new ApiError("Hanya format JPEG, PNG, atau WebP yang diizinkan.", 400);
+  }
+  if (options?.width && options?.height) {
+    const resized = await resizeImageToExactDataUrl(
+      dataUrl,
+      options.width,
+      options.height,
+      420_000,
+      options.fit ?? "cover"
+    );
+    return {
+      url: resized.dataUrl,
+      mime: resized.mime,
+      sizeBytes: resized.dataUrl.length,
+      width: resized.width,
+      height: resized.height,
+    };
   }
   const compressed = await compressImageDataUrl(dataUrl, 1280, 420_000);
   return {
