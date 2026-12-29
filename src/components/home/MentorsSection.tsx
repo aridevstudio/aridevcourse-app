@@ -4,13 +4,28 @@ import { useSiteData } from "../../context/SiteDataContext";
 import { isSafeHttpUrl } from "../../lib/urlSafety";
 import { Container } from "../shared/Container";
 import { SectionHeading } from "../shared/SectionHeading";
+import { Skeleton, SkeletonStatus } from "../shared/Skeleton";
 
 interface MentorsSectionProps {
   compact?: boolean;
 }
 
+function resolvePhotoPositionClass(pos?: string): string {
+  if (!pos) return "object-top";
+  if (pos.startsWith("object-")) return pos;
+  switch (pos) {
+    case "center":
+      return "object-center";
+    case "bottom":
+      return "object-bottom";
+    case "top":
+    default:
+      return "object-top";
+  }
+}
+
 export function MentorsSection({ compact = false }: MentorsSectionProps) {
-  const { mentors } = useSiteData();
+  const { mentors, isLoaded } = useSiteData();
   return (
     <section
       id="mentor"
@@ -47,12 +62,45 @@ export function MentorsSection({ compact = false }: MentorsSectionProps) {
           }
         />
 
-        <div
-          className={`mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2 ${
-            compact ? "lg:mt-8" : "lg:mt-10 lg:gap-8"
-          }`}
-        >
-          {mentors.map((mentor) =>
+        {!isLoaded ? (
+          <SkeletonStatus
+            label="Memuat profil mentor..."
+            className={`mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2 ${
+              compact ? "lg:mt-8" : "lg:mt-10 lg:gap-8"
+            }`}
+          >
+            {[1, 2].map((i) => (
+              <div
+                key={i}
+                className="flex flex-row items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <Skeleton className="aspect-[3/4] w-28 shrink-0 rounded-none sm:w-36" />
+                <div className="flex-1 space-y-2.5 p-5">
+                  <Skeleton className="h-3 w-36" />
+                  <Skeleton className="h-5 w-44" />
+                  <Skeleton className="h-3.5 w-32" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                </div>
+              </div>
+            ))}
+          </SkeletonStatus>
+        ) : mentors.length === 0 ? (
+          <div className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-slate-900">
+              Belum ada profil mentor yang dipublikasikan.
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              Profil mentor pembimbing akan tampil di sini setelah ditambahkan melalui dashboard Admin.
+            </p>
+          </div>
+        ) : (
+          <div
+            className={`mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2 ${
+              compact ? "lg:mt-8" : "lg:mt-10 lg:gap-8"
+            }`}
+          >
+            {mentors.map((mentor) =>
             compact ? (
               <article
                 key={mentor.id}
@@ -64,9 +112,9 @@ export function MentorsSection({ compact = false }: MentorsSectionProps) {
                     alt={`Potret ${mentor.name}, ${mentor.role}`}
                     referrerPolicy="no-referrer"
                     loading="lazy"
-                    className={`h-full w-full object-cover ${
-                      mentor.photoPosition ?? "object-top"
-                    }`}
+                    className={`h-full w-full object-cover ${resolvePhotoPositionClass(
+                      mentor.photoPosition
+                    )}`}
                   />
                 </div>
 
@@ -114,9 +162,9 @@ export function MentorsSection({ compact = false }: MentorsSectionProps) {
                     alt={`Potret ${mentor.name}, ${mentor.role}`}
                     referrerPolicy="no-referrer"
                     loading="lazy"
-                    className={`h-full w-full object-cover ${
-                      mentor.photoPosition ?? "object-top"
-                    }`}
+                    className={`h-full w-full object-cover ${resolvePhotoPositionClass(
+                      mentor.photoPosition
+                    )}`}
                   />
                 </div>
 
@@ -200,7 +248,8 @@ export function MentorsSection({ compact = false }: MentorsSectionProps) {
               </article>
             )
           )}
-        </div>
+          </div>
+        )}
       </Container>
     </section>
   );

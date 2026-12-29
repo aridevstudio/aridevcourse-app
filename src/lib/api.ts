@@ -95,11 +95,11 @@ export interface DocumentationRecord extends GalleryItem {
 }
 
 export interface BootstrapResponse {
-  courses: Course[];
-  documentation: DocumentationRecord[];
-  events: EventItem[];
-  mentors: Instructor[];
-  faqs: FaqRecord[];
+  courses?: Course[];
+  documentation?: DocumentationRecord[];
+  events?: EventItem[];
+  mentors?: Instructor[];
+  faqs?: FaqRecord[];
   settings: Partial<SiteSettingsRecord>;
 }
 
@@ -395,80 +395,82 @@ function normalizeResourcePayload(
 
 // Public API
 export async function fetchPublicBootstrap(): Promise<BootstrapResponse> {
-  async function runQuery<T>(path: string, op: OperationType, fn: () => Promise<T>): Promise<T> {
-    try {
-      return await fn();
-    } catch (error) {
-      handleFirestoreError(error, op, path);
-    }
-  }
+  const results = await Promise.allSettled([
+    getDocs(query(collection(db, "courses"), where("isPublished", "==", true), limit(100))),
+    getDocs(query(collection(db, "documentation"), orderBy("sortOrder", "asc"), limit(150))),
+    getDocs(query(collection(db, "events"), where("isPublished", "==", true), limit(100))),
+    getDocs(query(collection(db, "mentors"), orderBy("sortOrder", "asc"), limit(50))),
+    getDocs(query(collection(db, "faqs"), where("isPublished", "==", true), limit(50))),
+    getDoc(doc(db, "site_settings", "company_profile")),
+  ]);
 
-  const [coursesSnap, docsSnap, eventsSnap, mentorsSnap, faqsSnap, settingsSnap] =
-    await Promise.all([
-      runQuery("courses", OperationType.LIST, () =>
-        getDocs(query(collection(db, "courses"), where("isPublished", "==", true), limit(100)))
-      ),
-      runQuery("documentation", OperationType.LIST, () =>
-        getDocs(query(collection(db, "documentation"), orderBy("sortOrder", "asc"), limit(150)))
-      ),
-      runQuery("events", OperationType.LIST, () =>
-        getDocs(query(collection(db, "events"), where("isPublished", "==", true), limit(100)))
-      ),
-      runQuery("mentors", OperationType.LIST, () =>
-        getDocs(query(collection(db, "mentors"), orderBy("sortOrder", "asc"), limit(50)))
-      ),
-      runQuery("faqs", OperationType.LIST, () =>
-        getDocs(query(collection(db, "faqs"), where("isPublished", "==", true), limit(50)))
-      ),
-      runQuery("site_settings/company_profile", OperationType.GET, () =>
-        getDoc(doc(db, "site_settings", "company_profile"))
-      ),
-    ]);
+  const [coursesRes, docsRes, eventsRes, mentorsRes, faqsRes, settingsRes] = results;
 
-  try {
-    const courses = coursesSnap.docs
+  const response: BootstrapResponse = {
+    settings: {},
+  };
+
+  if (coursesRes.status === "fulfilled") {
+    response.courses = coursesRes.value.docs
       .map((d) => serializeDocWithDates<Course>(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
+  } else {
+    console.error("Gagal memuat kursus publik dari Firestore:", coursesRes.reason);
+  }
 
-    const documentation = docsSnap.docs.map((d) =>
+  if (docsRes.status === "fulfilled") {
+    response.documentation = docsRes.value.docs.map((d) =>
       serializeDocWithDates<DocumentationRecord>(d.id, d.data() as Record<string, unknown>)
     );
+  } else {
+    console.error("Gagal memuat dokumentasi publik dari Firestore:", docsRes.reason);
+  }
 
-    const events = eventsSnap.docs
+  if (eventsRes.status === "fulfilled") {
+    response.events = eventsRes.value.docs
       .map((d) => serializeDocWithDates<EventItem>(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => String(b.eventDate ?? "").localeCompare(String(a.eventDate ?? "")));
+  } else {
+    console.error("Gagal memuat event publik dari Firestore:", eventsRes.reason);
+  }
 
-    const mentors = mentorsSnap.docs.map((d) =>
+  if (mentorsRes.status === "fulfilled") {
+    response.mentors = mentorsRes.value.docs.map((d) =>
       serializeDocWithDates<Instructor>(d.id, d.data() as Record<string, unknown>)
     );
+  } else {
+    console.error("Gagal memuat mentor publik dari Firestore:", mentorsRes.reason);
+  }
 
-    const faqs = faqsSnap.docs
+  if (faqsRes.status === "fulfilled") {
+    response.faqs = faqsRes.value.docs
       .map((d) => serializeDocWithDates<FaqRecord>(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => a.sortOrder - b.sortOrder);
+  } else {
+    console.error("Gagal memuat FAQ publik dari Firestore:", faqsRes.reason);
+  }
 
-    const rawSettings = settingsSnap.exists()
-      ? ((settingsSnap.data()?.data as Partial<SiteSettingsRecord>) ?? {})
+  if (settingsRes.status === "fulfilled") {
+    const rawSettings = settingsRes.value.exists()
+      ? ((settingsRes.value.data()?.data as Partial<SiteSettingsRecord>) ?? {})
       : {};
-    const settingsData: Partial<SiteSettingsRecord> = {
+    response.settings = {
       ...rawSettings,
       ...(rawSettings.websiteUrl !== undefined
         ? { websiteUrl: normalizeSiteWebsiteUrl(rawSettings.websiteUrl) }
         : {}),
     };
+  }
 
-    return {
-      courses: courses.length > 0 ? courses : COURSES.filter((c) => c.isPublished),
-      documentation:
-        documentation.length > 0
-          ? documentation
-          : GALLERY_ITEMS.map((g, i) => ({ ...g, isFeatured: i < 4, sortOrder: i + 1 })),
-      events: events.length > 0 ? events : EVENTS.filter((e) => e.isPublished),
-      mentors: mentors.length > 0 ? mentors : INSTRUCTORS,
-      faqs: faqs.length > 0 ? faqs : DEFAULT_FAQS_SEED,
-      settings: settingsData,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, "public/bootstrap");
+  return response;
+}
+
+export async function hasSiteProfileInFirestore(): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, "site_settings", "company_profile"));
+    return snap.exists();
+  } catch {
+    return false;
   }
 }
 

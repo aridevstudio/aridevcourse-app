@@ -26,7 +26,10 @@ import { EventTicketProofModal } from "../components/event/EventTicketProofModal
 import { ArtworkThumbnail } from "../components/shared/ArtworkThumbnail";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
-import { EventTicketSidebarSkeleton } from "../components/shared/Skeleton";
+import {
+  EventTicketSidebarSkeleton,
+  PublicDetailSkeleton,
+} from "../components/shared/Skeleton";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import { isSafeHttpUrl } from "../lib/urlSafety";
@@ -44,7 +47,7 @@ import { formatRupiah, formatTanggalIndonesia, getEventStatusLabel } from "../li
 import { NotFoundPage } from "./NotFoundPage";
 
 export function EventDetailPage() {
-  const { events, settings } = useSiteData();
+  const { events, settings, isLoaded } = useSiteData();
   const { token, student } = useBelajarAuth();
   const { slug = "" } = useParams<{ slug: string }>();
   const event = events.find((e) => e.slug === slug);
@@ -195,6 +198,9 @@ export function EventDetailPage() {
   });
 
   if (!event) {
+    if (!isLoaded) {
+      return <PublicDetailSkeleton label="Memuat detail event..." />;
+    }
     return (
       <NotFoundPage
         title="Event Tidak Ditemukan"

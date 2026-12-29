@@ -4,13 +4,14 @@ import { CourseCard } from "../components/course/CourseCard";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { CategoryIcon } from "../components/shared/CategoryIcon";
 import { Container } from "../components/shared/Container";
+import { PublicCatalogSkeleton } from "../components/shared/Skeleton";
 import { useSiteData } from "../context/SiteDataContext";
 import { CATEGORIES, getCategoryBySlug } from "../data/categories";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import { NotFoundPage } from "./NotFoundPage";
 
 export function CategoryDetailPage() {
-  const { courses: allCourses } = useSiteData();
+  const { courses: allCourses, isLoaded } = useSiteData();
   const { slug = "" } = useParams<{ slug: string }>();
 
   const isPathShortcut = slug === "hard-skills" || slug === "soft-skills";
@@ -134,7 +135,11 @@ export function CategoryDetailPage() {
             Program yang Tersedia
           </h2>
 
-          {courses.length > 0 ? (
+          {!isLoaded ? (
+            <div className="mt-6">
+              <PublicCatalogSkeleton count={3} label="Memuat program kategori..." />
+            </div>
+          ) : courses.length > 0 ? (
             <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {courses.map((course) => (
                 <CourseCard key={course.id} course={course} />

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSiteData } from "../../context/SiteDataContext";
 import { Container } from "../shared/Container";
+import { Skeleton, SkeletonStatus } from "../shared/Skeleton";
 
 export interface FaqItem {
   id: string;
@@ -10,55 +11,15 @@ export interface FaqItem {
   answer: string;
 }
 
-export const HOME_FAQ_ITEMS: FaqItem[] = [
-  {
-    id: "faq-pemula",
-    question:
-      "Apakah kursus di ARIDEV STUDIO CREATIVE cocok untuk pemula tanpa latar belakang IT?",
-    answer:
-      "Ya. Sebagian besar program seperti Full-Stack Web Development, Python Programming, UI/UX Design, dan Digital Marketing disusun bertahap dari konsep dasar hingga praktik proyek nyata, sehingga ramah bagi pelajar, mahasiswa non-IT, maupun profesional yang ingin beralih karier.",
-  },
-  {
-    id: "faq-format-belajar",
-    question:
-      "Apa saja format belajar yang tersedia (online, offline, atau hybrid)?",
-    answer:
-      "Kami menyediakan kelas Online interaktif yang dapat diikuti dari seluruh Indonesia, kelas Offline tatap muka di wilayah Sukabumi dan sekitarnya, serta format Hybrid untuk program atau kegiatan tertentu sesuai kesepakatan jadwal.",
-  },
-  {
-    id: "faq-lokasi",
-    question:
-      "Di mana lokasi layanan tatap muka dan apakah melayani peserta di luar Sukabumi?",
-    answer:
-      "PT ARIDEV STUDIO CREATIVE berbasis di Sukabumi, Jawa Barat untuk kegiatan tatap muka, workshop, dan pelatihan instansi lokal. Peserta maupun mitra dari luar kota tetap dapat mengikuti seluruh kelas reguler, private class, dan webinar secara daring.",
-  },
-  {
-    id: "faq-private-class",
-    question: "Apakah tersedia Private Class 1-on-1 dengan jadwal fleksibel?",
-    answer:
-      "Tersedia. Melalui program Private Class, Anda dapat belajar secara 1-on-1 atau kelompok kecil dengan materi dan kecepatan belajar yang disesuaikan target pribadi, proyek kampus, atau kebutuhan pekerjaan bersama mentor praktisi.",
-  },
-  {
-    id: "faq-instansi",
-    question:
-      "Bagaimana cara kerja sama pelatihan untuk perusahaan, sekolah, kampus, atau instansi?",
-    answer:
-      "Tim perusahaan, UMKM, sekolah/SMK, universitas, LPK, maupun komunitas dapat mengajukan pelatihan in-house (Corporate Training), workshop, atau seminar kolaborasi. Silabus, durasi, dan studi kasus akan disesuaikan dengan kebutuhan peserta Anda.",
-  },
-  {
-    id: "faq-pendaftaran-biaya",
-    question:
-      "Bagaimana cara mendaftar atau mengetahui biaya terbaru setiap program?",
-    answer:
-      "Silakan konsultasikan program pilihan Anda melalui halaman Kontak atau langsung menghubungi WhatsApp resmi kami di +62 823-2163-2097. Tim kami akan menginformasikan jadwal terdekat, rincian silabus, dan biaya resmi sesuai format belajar yang dipilih.",
-  },
-];
-
 export function FaqSection() {
-  const { faqs, settings } = useSiteData();
-  const [openId, setOpenId] = useState<string | null>(
-    HOME_FAQ_ITEMS[0]?.id ?? null
-  );
+  const { faqs, settings, isLoaded } = useSiteData();
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isLoaded && faqs.length > 0 && openId === null) {
+      setOpenId(faqs[0].id);
+    }
+  }, [isLoaded, faqs, openId]);
 
   function toggleItem(id: string) {
     setOpenId((prev) => (prev === id ? null : id));
@@ -118,7 +79,28 @@ export function FaqSection() {
 
           {/* Right Accordion Column */}
           <div className="space-y-3 lg:col-span-8">
-            {faqs.map((item) => {
+            {!isLoaded ? (
+              <SkeletonStatus label="Memuat daftar FAQ..." className="space-y-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border border-slate-200 bg-white px-5 py-4 sm:px-6 sm:py-5"
+                  >
+                    <Skeleton className="h-5 w-4/5" />
+                  </div>
+                ))}
+              </SkeletonStatus>
+            ) : faqs.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+                <p className="text-sm font-semibold text-slate-900">
+                  Belum ada pertanyaan FAQ yang dipublikasikan.
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Hubungi tim kami melalui halaman konsultasi jika Anda membutuhkan informasi program lebih lanjut.
+                </p>
+              </div>
+            ) : (
+              faqs.map((item) => {
               const isOpen = openId === item.id;
               const panelId = `${item.id}-panel`;
               const buttonId = `${item.id}-button`;
@@ -179,7 +161,8 @@ export function FaqSection() {
                   )}
                 </div>
               );
-            })}
+            })
+            )}
           </div>
         </div>
       </Container>

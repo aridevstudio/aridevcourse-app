@@ -4,13 +4,14 @@ import { CourseCard } from "../components/course/CourseCard";
 import { CourseFilter } from "../components/course/CourseFilter";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
+import { PublicCatalogSkeleton } from "../components/shared/Skeleton";
 import { useSiteData } from "../context/SiteDataContext";
 import { CATEGORIES } from "../data/categories";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import type { LearningFormat, LearningPathType } from "../types/course";
 
 export function ProgramsPage() {
-  const { courses } = useSiteData();
+  const { courses, isLoaded } = useSiteData();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPath, setSelectedPath] = useState<"all" | LearningPathType>(
     "all"
@@ -81,7 +82,9 @@ export function ProgramsPage() {
             totalResults={filteredCourses.length}
           />
 
-          {filteredCourses.length > 0 ? (
+          {!isLoaded ? (
+            <PublicCatalogSkeleton count={6} label="Memuat katalog program..." />
+          ) : filteredCourses.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredCourses.map((course) => (
                 <CourseCard key={course.id} course={course} />

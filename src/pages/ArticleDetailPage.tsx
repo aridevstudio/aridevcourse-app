@@ -9,12 +9,13 @@ import {
   getPublishedArticleBySlug,
   PUBLISHED_ARTICLES,
 } from "../data/articles";
-import { SITE_CONFIG } from "../lib/constants";
+import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import { formatTanggalIndonesia } from "../lib/utils";
 import { NotFoundPage } from "./NotFoundPage";
 
 export function ArticleDetailPage() {
+  const { settings } = useSiteData();
   const { slug = "" } = useParams<{ slug: string }>();
   const article = getPublishedArticleBySlug(slug);
 
@@ -38,12 +39,12 @@ export function ArticleDetailPage() {
         },
         publisher: {
           "@type": "EducationalOrganization",
-          name: SITE_CONFIG.brandName,
+          name: settings.brandName,
         },
         inLanguage: "id-ID",
       },
     ];
-  }, [article]);
+  }, [article, settings.brandName]);
 
   usePageSeo({
     title: article ? article.seo.title : "Artikel Tidak Ditemukan",

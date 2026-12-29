@@ -1,9 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { SITE_CONFIG } from "../../lib/constants";
+import { useSiteData } from "../../context/SiteDataContext";
 import { Container } from "../shared/Container";
 
 export function AboutSection() {
+  const { settings } = useSiteData();
   return (
     <section className="border-b border-slate-200 bg-slate-50 py-16 lg:py-20">
       <Container>
@@ -16,14 +17,14 @@ export function AboutSection() {
               Membangun Kompetensi Digital yang Praktis, Relevan, dan Terjangkau.
             </h2>
             <p className="mt-4 font-mono text-xs font-medium text-slate-500">
-              “{SITE_CONFIG.tagline}”
+              “{settings.tagline}”
             </p>
           </div>
 
           <div className="space-y-5 lg:col-span-7">
             <p className="text-base leading-relaxed text-slate-600">
               <strong className="font-semibold text-slate-900">
-                {SITE_CONFIG.brandName}
+                {settings.brandName}
               </strong>{" "}
               adalah penyedia pendidikan digital dan pelatihan keterampilan
               profesional yang membantu individu, mahasiswa, pelajar, serta

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CourseCard } from "../components/course/CourseCard";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
+import { PublicCatalogSkeleton } from "../components/shared/Skeleton";
 import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import type { LearningPathType } from "../types/course";
@@ -23,7 +24,7 @@ function parsePath(raw: string | null): "all" | LearningPathType {
 }
 
 export function CoursesPage() {
-  const { courses, settings } = useSiteData();
+  const { courses, settings, isLoaded } = useSiteData();
   const [searchParams, setSearchParams] = useSearchParams();
   const formatFilter = parseFormat(searchParams.get("format"));
   const pathFilter = parsePath(searchParams.get("jalur"));
@@ -232,7 +233,9 @@ export function CoursesPage() {
             </Link>
           </div>
 
-          {filteredCourses.length > 0 ? (
+          {!isLoaded ? (
+            <PublicCatalogSkeleton count={6} label="Memuat daftar kursus..." />
+          ) : filteredCourses.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredCourses.map((course) => (
                 <CourseCard key={course.id} course={course} />

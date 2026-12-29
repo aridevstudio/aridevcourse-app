@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { PRIMARY_NAV_LINKS, SITE_CONFIG } from "../../lib/constants";
+import { useSiteData } from "../../context/SiteDataContext";
+import { PRIMARY_NAV_LINKS } from "../../lib/constants";
 import { Container } from "../shared/Container";
 import { MobileMenu } from "./MobileMenu";
 
 export function Navbar() {
+  const { settings } = useSiteData();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
@@ -47,7 +49,7 @@ export function Navbar() {
             {/* Zone 1: Brand Logo */}
             <Link
               to="/"
-              aria-label={`Beranda ${SITE_CONFIG.brandName}`}
+              aria-label={`Beranda ${settings.brandName}`}
               className="flex shrink-0 items-center py-1"
             >
               <img

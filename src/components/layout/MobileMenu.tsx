@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { PRIMARY_NAV_LINKS, SITE_CONFIG } from "../../lib/constants";
+import { useSiteData } from "../../context/SiteDataContext";
+import { PRIMARY_NAV_LINKS } from "../../lib/constants";
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -9,6 +10,7 @@ interface MobileMenuProps {
 }
 
 export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
+  const { settings } = useSiteData();
   const location = useLocation();
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
       />
       <div className="fixed inset-y-0 right-0 flex w-full max-w-xs flex-col bg-white shadow-xl">
         <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
-          <Link to="/" aria-label={`Beranda ${SITE_CONFIG.brandName}`}>
+          <Link to="/" aria-label={`Beranda ${settings.brandName}`}>
             <img
               src="/assets/aistudio/Aridev_Course_Education_Logo_f51771a0.png"
               alt="ARIDEV COURSE – Edukasi Digital"

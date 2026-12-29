@@ -5,10 +5,12 @@ import { LearningMethods } from "../components/home/LearningMethods";
 import { MentorsSection } from "../components/home/MentorsSection";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
-import { SITE_CONFIG, WHY_CHOOSE_US_ITEMS } from "../lib/constants";
+import { useSiteData } from "../context/SiteDataContext";
+import { WHY_CHOOSE_US_ITEMS } from "../lib/constants";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 
 export function AboutPage() {
+  const { settings } = useSiteData();
   usePageSeo({
     title: "Tentang Kami",
     description:
@@ -38,30 +40,30 @@ export function AboutPage() {
               </h1>
               <p className="text-base leading-relaxed text-slate-600">
                 <strong className="font-semibold text-slate-900">
-                  {SITE_CONFIG.legalName}
+                  {settings.legalName}
                 </strong>{" "}
-                berdiri sejak {SITE_CONFIG.foundedYear} sebagai mitra teknologi
+                berdiri sejak {settings.foundedYear} sebagai mitra teknologi
                 dan pendidikan digital dengan semangat{" "}
                 <strong className="font-semibold text-slate-900">
-                  “{SITE_CONFIG.tagline}”
+                  “{settings.tagline}”
                 </strong>{" "}
                 untuk membantu pelajar, mahasiswa, profesional, serta pelaku
                 usaha menguasai keterampilan teknis dan kecakapan kerja di era
                 digital.
               </p>
               <p className="text-base leading-relaxed text-slate-600">
-                Berbasis di {SITE_CONFIG.officialAddress}, kami melayani
+                Berbasis di {settings.officialAddress}, kami melayani
                 pembelajaran tatap muka di wilayah Sukabumi serta membuka akses
                 pelatihan daring interaktif bagi peserta maupun institusi di
                 seluruh Indonesia. Profil agensi dan layanan teknologi kami juga
                 dapat diakses di{" "}
                 <a
-                  href={SITE_CONFIG.websiteUrl}
+                  href={settings.websiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-medium text-brand-700 hover:underline"
                 >
-                  {SITE_CONFIG.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  {settings.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                 </a>
                 .
               </p>

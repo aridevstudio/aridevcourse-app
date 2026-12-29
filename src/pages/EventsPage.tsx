@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { EventCard } from "../components/event/EventCard";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
+import { PublicCatalogSkeleton } from "../components/shared/Skeleton";
 import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 
 type EventTab = "all" | "active" | "completed";
 
 export function EventsPage() {
-  const { events } = useSiteData();
+  const { events, isLoaded } = useSiteData();
   const [selectedTab, setSelectedTab] = useState<EventTab>("all");
 
   usePageSeo({
@@ -95,7 +96,9 @@ export function EventsPage() {
             </p>
           </div>
 
-          {filteredEvents.length > 0 ? (
+          {!isLoaded ? (
+            <PublicCatalogSkeleton count={6} label="Memuat daftar event..." />
+          ) : filteredEvents.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredEvents.map((event) => (
                 <EventCard key={event.id} event={event} />

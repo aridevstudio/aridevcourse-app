@@ -19,6 +19,7 @@ import { CourseCard } from "../components/course/CourseCard";
 import { ArtworkThumbnail } from "../components/shared/ArtworkThumbnail";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
+import { PublicDetailSkeleton } from "../components/shared/Skeleton";
 import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import { isSafeHttpUrl } from "../lib/urlSafety";
@@ -35,7 +36,7 @@ const DEFAULT_FACILITIES = [
 ];
 
 export function CourseDetailPage() {
-  const { courses, mentors, settings } = useSiteData();
+  const { courses, mentors, settings, isLoaded } = useSiteData();
   const { slug = "" } = useParams<{ slug: string }>();
   const location = useLocation();
   const isKursusRoute = location.pathname.startsWith("/kursus");
@@ -153,6 +154,9 @@ export function CourseDetailPage() {
   });
 
   if (!course) {
+    if (!isLoaded) {
+      return <PublicDetailSkeleton label="Memuat detail kursus..." />;
+    }
     return (
       <NotFoundPage
         title="Kursus Tidak Ditemukan"

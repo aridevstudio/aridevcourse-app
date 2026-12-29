@@ -1,6 +1,6 @@
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
-import { SITE_CONFIG } from "../lib/constants";
+import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 
 interface LegalPageProps {
@@ -8,13 +8,14 @@ interface LegalPageProps {
 }
 
 export function LegalPage({ mode }: LegalPageProps) {
+  const { settings } = useSiteData();
   const isPrivacy = mode === "privacy";
   const title = isPrivacy ? "Kebijakan Privasi" : "Syarat & Ketentuan";
   const path = isPrivacy ? "/kebijakan-privasi" : "/syarat-ketentuan";
 
   usePageSeo({
     title,
-    description: `${title} layanan pendidikan digital dan pelatihan ${SITE_CONFIG.brandName}.`,
+    description: `${title} layanan pendidikan digital dan pelatihan ${settings.brandName}.`,
     canonicalPath: path,
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },
@@ -31,7 +32,7 @@ export function LegalPage({ mode }: LegalPageProps) {
             {title}
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            {SITE_CONFIG.brandName} · Dokumen informasi layanan
+            {settings.brandName} · Dokumen informasi layanan
           </p>
 
           {isPrivacy ? (
@@ -52,7 +53,7 @@ export function LegalPage({ mode }: LegalPageProps) {
                   2. Penggunaan & Perlindungan Data
                 </h2>
                 <p>
-                  {SITE_CONFIG.brandName} tidak menjual atau membagikan data
+                  {settings.brandName} tidak menjual atau membagikan data
                   pribadi calon peserta kepada pihak ketiga untuk keperluan
                   iklan yang tidak berkaitan dengan layanan edukasi kami.
                 </p>
@@ -96,7 +97,7 @@ export function LegalPage({ mode }: LegalPageProps) {
                 </h2>
                 <p>
                   Seluruh materi pembelajaran, modul, dan artikel yang
-                  dipublikasikan oleh {SITE_CONFIG.brandName} ditujukan untuk
+                  dipublikasikan oleh {settings.brandName} ditujukan untuk
                   kepentingan belajar peserta dan tidak diperkenankan untuk
                   diperjualbelikan ulang tanpa izin tertulis.
                 </p>

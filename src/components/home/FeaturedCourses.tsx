@@ -7,6 +7,7 @@ import type { LearningPathType } from "../../types/course";
 import { CourseCard } from "../course/CourseCard";
 import { Container } from "../shared/Container";
 import { SectionHeading } from "../shared/SectionHeading";
+import { Skeleton, SkeletonStatus } from "../shared/Skeleton";
 
 const HIGHLIGHT_CATEGORY_SLUGS = [
   "full-stack-development",
@@ -18,17 +19,18 @@ const HIGHLIGHT_CATEGORY_SLUGS = [
 ];
 
 export function FeaturedCourses() {
-  const { courses } = useSiteData();
+  const { courses, isLoaded } = useSiteData();
   const [selectedPath, setSelectedPath] = useState<"all" | LearningPathType>(
     "all"
   );
 
   const filteredCourses = useMemo(() => {
+    if (selectedPath === "all") {
+      const featured = courses.filter((course) => course.isFeatured);
+      return (featured.length > 0 ? featured : courses).slice(0, 3);
+    }
     return courses
-      .filter((course) => {
-        if (selectedPath === "all") return course.isFeatured;
-        return course.pathType === selectedPath;
-      })
+      .filter((course) => course.pathType === selectedPath)
       .slice(0, 3);
   }, [courses, selectedPath]);
 
@@ -93,12 +95,67 @@ export function FeaturedCourses() {
           </Link>
         </div>
 
-        {/* 3 Concise Course Cards */}
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredCourses.map((course) => (
-            <CourseCard key={course.id} course={course} />
-          ))}
-        </div>
+        {/* 3 Concise Course Cards / Loading Skeleton / Empty State */}
+        {!isLoaded ? (
+          <SkeletonStatus
+            label="Memuat daftar kursus..."
+            className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+          >
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <Skeleton className="aspect-[4/3] w-full rounded-none" />
+                <div className="space-y-3 p-6">
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-5 w-4/5" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-8 w-24" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </SkeletonStatus>
+        ) : filteredCourses.length > 0 ? (
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredCourses.map((course) => (
+              <CourseCard key={course.id} course={course} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-slate-900">
+              {courses.length === 0
+                ? "Belum ada kursus yang dipublikasikan."
+                : "Belum ada kursus untuk jalur yang dipilih."}
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              {courses.length === 0
+                ? "Silakan hubungi tim kami untuk informasi program terbaru atau jadwal kelas privat."
+                : "Pilih tab kategori lain atau lihat seluruh katalog program."}
+            </p>
+            {selectedPath !== "all" && courses.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedPath("all")}
+                className="mt-4 inline-flex items-center rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-800"
+              >
+                Tampilkan Pilihan Utama
+              </button>
+            ) : (
+              <Link
+                to="/kontak"
+                className="mt-4 inline-flex items-center rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-800"
+              >
+                Konsultasi Program
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Compact Top Categories Directory */}
         <div className="mt-8 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">

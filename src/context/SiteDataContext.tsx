@@ -4,13 +4,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { PUBLISHED_COURSES } from "../data/courses";
-import { PUBLISHED_EVENTS } from "../data/events";
-import { GALLERY_ITEMS } from "../data/gallery";
-import { VERIFIED_INSTRUCTORS } from "../data/instructors";
 import {
   fetchPublicBootstrap,
   type DocumentationRecord,
@@ -21,6 +18,26 @@ import { SITE_CONFIG } from "../lib/constants";
 import type { Instructor } from "../types/article";
 import type { Course } from "../types/course";
 import type { EventItem } from "../types/event";
+
+const SITE_DATA_CHANNEL = "aridev_site_data_sync";
+const SITE_DATA_STORAGE_KEY = "aridev_site_data_sync_ts";
+
+export function broadcastSiteDataUpdated(): void {
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel(SITE_DATA_CHANNEL);
+      ch.postMessage({ type: "refresh", ts: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel errors in restricted contexts
+  }
+  try {
+    window.localStorage.setItem(SITE_DATA_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
 
 const DEFAULT_SETTINGS: SiteSettingsRecord = {
   brandName: SITE_CONFIG.brandName,
@@ -40,68 +57,6 @@ const DEFAULT_SETTINGS: SiteSettingsRecord = {
   github: SITE_CONFIG.socialLinks.github ?? "",
 };
 
-const DEFAULT_DOCS: DocumentationRecord[] = GALLERY_ITEMS.map((item, idx) => ({
-  ...item,
-  isFeatured: idx < 4,
-  sortOrder: idx + 1,
-}));
-
-const DEFAULT_FAQS: FaqRecord[] = [
-  {
-    id: "faq-pemula",
-    question:
-      "Apakah kursus di ARIDEV STUDIO CREATIVE cocok untuk pemula tanpa latar belakang IT?",
-    answer:
-      "Ya. Sebagian besar program seperti Full-Stack Web Development, Python Programming, UI/UX Design, dan Digital Marketing disusun bertahap dari konsep dasar hingga praktik proyek nyata, sehingga ramah bagi pelajar, mahasiswa non-IT, maupun profesional yang ingin beralih karier.",
-    sortOrder: 1,
-    isPublished: true,
-  },
-  {
-    id: "faq-format-belajar",
-    question:
-      "Apa saja format belajar yang tersedia (online, offline, atau hybrid)?",
-    answer:
-      "Kami menyediakan kelas Online interaktif yang dapat diikuti dari seluruh Indonesia, kelas Offline tatap muka di wilayah Sukabumi dan sekitarnya, serta format Hybrid untuk program atau kegiatan tertentu sesuai kesepakatan jadwal.",
-    sortOrder: 2,
-    isPublished: true,
-  },
-  {
-    id: "faq-lokasi",
-    question:
-      "Di mana lokasi layanan tatap muka dan apakah melayani peserta di luar Sukabumi?",
-    answer:
-      "PT ARIDEV STUDIO CREATIVE berbasis di Sukabumi, Jawa Barat untuk kegiatan tatap muka, workshop, dan pelatihan instansi lokal. Peserta maupun mitra dari luar kota tetap dapat mengikuti seluruh kelas reguler, private class, dan webinar secara daring.",
-    sortOrder: 3,
-    isPublished: true,
-  },
-  {
-    id: "faq-private-class",
-    question: "Apakah tersedia Private Class 1-on-1 dengan jadwal fleksibel?",
-    answer:
-      "Tersedia. Melalui program Private Class, Anda dapat belajar secara 1-on-1 atau kelompok kecil dengan materi dan kecepatan belajar yang disesuaikan target pribadi, proyek kampus, atau kebutuhan pekerjaan bersama mentor praktisi.",
-    sortOrder: 4,
-    isPublished: true,
-  },
-  {
-    id: "faq-instansi",
-    question:
-      "Bagaimana cara kerja sama pelatihan untuk perusahaan, sekolah, kampus, atau instansi?",
-    answer:
-      "Tim perusahaan, UMKM, sekolah/SMK, universitas, LPK, maupun komunitas dapat mengajukan pelatihan in-house (Corporate Training), workshop, atau seminar kolaborasi. Silabus, durasi, dan studi kasus akan disesuaikan dengan kebutuhan peserta Anda.",
-    sortOrder: 5,
-    isPublished: true,
-  },
-  {
-    id: "faq-pendaftaran-biaya",
-    question:
-      "Bagaimana cara mendaftar atau mengetahui biaya terbaru setiap program?",
-    answer:
-      "Silakan konsultasikan program pilihan Anda melalui halaman Kontak atau langsung menghubungi WhatsApp resmi kami di +62 823-2163-2097. Tim kami akan menginformasikan jadwal terdekat, rincian silabus, dan biaya resmi sesuai format belajar yang dipilih.",
-    sortOrder: 6,
-    isPublished: true,
-  },
-];
-
 interface SiteDataContextValue {
   courses: Course[];
   documentation: DocumentationRecord[];
@@ -114,27 +69,28 @@ interface SiteDataContextValue {
 }
 
 const SiteDataContext = createContext<SiteDataContextValue>({
-  courses: PUBLISHED_COURSES,
-  documentation: DEFAULT_DOCS,
-  events: PUBLISHED_EVENTS,
-  mentors: VERIFIED_INSTRUCTORS,
-  faqs: DEFAULT_FAQS,
+  courses: [],
+  documentation: [],
+  events: [],
+  mentors: [],
+  faqs: [],
   settings: DEFAULT_SETTINGS,
   isLoaded: false,
   refreshSiteData: async () => {},
 });
 
 export function SiteDataProvider({ children }: { children: ReactNode }) {
-  const [courses, setCourses] = useState<Course[]>(PUBLISHED_COURSES);
-  const [documentation, setDocumentation] =
-    useState<DocumentationRecord[]>(DEFAULT_DOCS);
-  const [events, setEvents] = useState<EventItem[]>(PUBLISHED_EVENTS);
-  const [mentors, setMentors] = useState<Instructor[]>(VERIFIED_INSTRUCTORS);
-  const [faqs, setFaqs] = useState<FaqRecord[]>(DEFAULT_FAQS);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [documentation, setDocumentation] = useState<DocumentationRecord[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [mentors, setMentors] = useState<Instructor[]>([]);
+  const [faqs, setFaqs] = useState<FaqRecord[]>([]);
   const [settings, setSettings] = useState<SiteSettingsRecord>(DEFAULT_SETTINGS);
   const [isLoaded, setIsLoaded] = useState(false);
+  const lastFetchedAtRef = useRef<number>(0);
 
   const refreshSiteData = useCallback(async () => {
+    lastFetchedAtRef.current = Date.now();
     try {
       const data = await fetchPublicBootstrap();
       if (Array.isArray(data.courses)) setCourses(data.courses);
@@ -149,7 +105,7 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         }));
       }
     } catch {
-      // Keep static fallback snapshot silently so public site stays usable
+      // Keep current state safely if bootstrap call fails
     } finally {
       setIsLoaded(true);
     }
@@ -157,6 +113,42 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refreshSiteData();
+  }, [refreshSiteData]);
+
+  useEffect(() => {
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel(SITE_DATA_CHANNEL);
+        channel.onmessage = () => {
+          void refreshSiteData();
+        };
+      }
+    } catch {
+      // Ignore unsupported BroadcastChannel
+    }
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === SITE_DATA_STORAGE_KEY) {
+        void refreshSiteData();
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastFetchedAtRef.current > 15_000) {
+        void refreshSiteData();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    return () => {
+      channel?.close();
+      window.removeEventListener("storage", handleStorage);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
   }, [refreshSiteData]);
 
   const value = useMemo<SiteDataContextValue>(

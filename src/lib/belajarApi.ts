@@ -12,11 +12,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import {
-  DEFAULT_BELAJAR_PAYMENT_INFO,
-  SEED_BELAJAR_COURSES,
-} from "../data/belajarSeed";
-import { INSTRUCTORS } from "../data/instructors";
+import { DEFAULT_BELAJAR_PAYMENT_INFO } from "../data/belajarSeed";
 import { ApiError } from "./api";
 import { allocateNextCertificateCode } from "./certificateApi";
 import {
@@ -409,60 +405,30 @@ async function findPublishedBelajarCourseDocBySlug(slug: string) {
   return snap.docs.find((d) => String(d.data()?.slug ?? "") === slug) ?? null;
 }
 
+const DEFAULT_MENTOR_FALLBACK = {
+  name: "Tim Mentor ARIDEV",
+  role: "Praktisi",
+  photo: "",
+};
+
 async function getMentorMap(): Promise<
   Map<string, { name: string; role: string; photo: string }>
 > {
   const map = new Map<string, { name: string; role: string; photo: string }>();
-  for (const m of INSTRUCTORS) {
-    map.set(m.id, { name: m.name, role: m.role, photo: m.photo });
-  }
   try {
     const snap = await getDocs(query(collection(db, "mentors"), limit(50)));
     for (const d of snap.docs) {
       const data = d.data() as Record<string, unknown>;
       map.set(d.id, {
-        name: String(data.name ?? "Mentor ARIDEV"),
-        role: String(data.role ?? "Praktisi"),
+        name: String(data.name ?? DEFAULT_MENTOR_FALLBACK.name),
+        role: String(data.role ?? DEFAULT_MENTOR_FALLBACK.role),
         photo: String(data.photo ?? ""),
       });
     }
-  } catch {
-    // Keep static mentor map fallback
+  } catch (error) {
+    console.error("Gagal memuat peta mentor dari Firestore:", error);
   }
   return map;
-}
-
-function seedCoursesAsSummary(): BelajarCourseSummary[] {
-  const defaultMentor = INSTRUCTORS[0];
-  return SEED_BELAJAR_COURSES.map((c) => {
-    const lessons = c.chapters.flatMap((ch) => ch.lessons);
-    return {
-      id: c.id,
-      slug: c.slug,
-      title: c.title,
-      subtitle: c.subtitle,
-      description: c.description,
-      category: c.category,
-      level: c.level,
-      thumbnail: c.thumbnail,
-      trailerUrl: c.trailerUrl,
-      price: c.price,
-      totalDurationLabel: c.totalDurationLabel,
-      tools: c.tools,
-      outcomes: c.outcomes,
-      instructorId: defaultMentor?.id ?? "",
-      instructorName: defaultMentor?.name ?? "Tim Mentor ARIDEV",
-      instructorRole: defaultMentor?.role ?? "Praktisi",
-      instructorPhoto: defaultMentor?.photo ?? "",
-      isFeatured: c.isFeatured,
-      isPublished: c.isPublished,
-      sortOrder: c.sortOrder,
-      chapterCount: c.chapters.length,
-      lessonCount: lessons.length,
-      previewCount: lessons.filter((l) => l.isFreePreview).length,
-      studentCount: 0,
-    };
-  });
 }
 
 // Public Catalog
@@ -493,7 +459,7 @@ export async function fetchBelajarCourses(): Promise<{ items: BelajarCourseSumma
     }
 
     if (coursesSnap.empty) {
-      return { items: seedCoursesAsSummary() };
+      return { items: [] };
     }
 
     const chapterCounts = new Map<string, number>();
@@ -517,7 +483,7 @@ export async function fetchBelajarCourses(): Promise<{ items: BelajarCourseSumma
       .map((d) => {
         const data = d.data() as Record<string, unknown>;
         const instructorId = String(data.instructorId ?? "");
-        const mentor = mentors.get(instructorId) ?? INSTRUCTORS[0];
+        const mentor = mentors.get(instructorId) ?? DEFAULT_MENTOR_FALLBACK;
         const revCount = ratingCounts.get(d.id) ?? 0;
         const avgRating = revCount > 0 ? Math.round(((ratingSums.get(d.id) ?? 0) / revCount) * 10) / 10 : 0;
         return {
@@ -568,67 +534,7 @@ export async function fetchBelajarCourseBySlug(
     ]);
 
     if (!courseDoc) {
-      // Fallback to static seed course when Firestore isn't seeded yet
-      const seedCourse = SEED_BELAJAR_COURSES.find((c) => c.slug === slug);
-      if (!seedCourse) {
-        throw new ApiError("Kelas video tidak ditemukan.", 404);
-      }
-      const mentor = INSTRUCTORS[0];
-      const chapters: BelajarChapter[] = seedCourse.chapters.map((ch, ci) => ({
-        id: ch.id,
-        courseId: seedCourse.id,
-        title: ch.title,
-        sortOrder: ci + 1,
-        lessons: ch.lessons.map((l, li) => ({
-          id: l.id,
-          chapterId: ch.id,
-          title: l.title,
-          summary: l.summary,
-          videoUrl: l.isFreePreview ? l.videoUrl : "",
-          durationLabel: l.durationLabel,
-          durationSeconds: l.durationSeconds,
-          isFreePreview: l.isFreePreview,
-          isUnlocked: l.isFreePreview,
-          resources: l.isFreePreview ? l.resources : [],
-          sortOrder: li + 1,
-          isCompleted: false,
-          note: "",
-        })),
-      }));
-      const flat = chapters.flatMap((c) => c.lessons);
-      return {
-        item: {
-          id: seedCourse.id,
-          slug: seedCourse.slug,
-          title: seedCourse.title,
-          subtitle: seedCourse.subtitle,
-          description: seedCourse.description,
-          category: seedCourse.category,
-          level: seedCourse.level,
-          thumbnail: seedCourse.thumbnail,
-          trailerUrl: seedCourse.trailerUrl,
-          price: seedCourse.price,
-          totalDurationLabel: seedCourse.totalDurationLabel,
-          tools: seedCourse.tools,
-          outcomes: seedCourse.outcomes,
-          instructorId: mentor?.id ?? "",
-          instructorName: mentor?.name ?? "Tim Mentor ARIDEV",
-          instructorRole: mentor?.role ?? "Praktisi",
-          instructorPhoto: mentor?.photo ?? "",
-          isFeatured: seedCourse.isFeatured,
-          isPublished: true,
-          sortOrder: seedCourse.sortOrder,
-          chapterCount: chapters.length,
-          lessonCount: flat.length,
-          previewCount: flat.filter((l) => l.isFreePreview).length,
-          studentCount: 0,
-          chapters,
-          enrollment: null,
-          hasFullAccess: false,
-          completedLessons: 0,
-          progressPercent: 0,
-        },
-      };
+      throw new ApiError("Kelas video tidak ditemukan.", 404);
     }
 
     const courseData = courseDoc.data() as Record<string, unknown>;
@@ -758,7 +664,7 @@ export async function fetchBelajarCourseBySlug(
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
     const instructorId = String(courseData.instructorId ?? "");
-    const mentor = mentors.get(instructorId) ?? INSTRUCTORS[0];
+    const mentor = mentors.get(instructorId) ?? DEFAULT_MENTOR_FALLBACK;
     const progressPercent =
       totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
@@ -1289,7 +1195,7 @@ export async function fetchMyBelajarEnrollments(
         const total = lessonCounts.get(cid) ?? 0;
         const completed = doneCounts.get(cid) ?? 0;
         const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-        const mentor = mentors.get(String(c.instructorId ?? "")) ?? INSTRUCTORS[0];
+        const mentor = mentors.get(String(c.instructorId ?? "")) ?? DEFAULT_MENTOR_FALLBACK;
         const pay = latestPayByCourse.get(cid);
         return {
           id: d.id,
@@ -1625,7 +1531,7 @@ export async function fetchAdminBelajarCourses(
         const data = d.data() as Record<string, unknown>;
         const chapters = (chByCourse.get(d.id) ?? []).sort((a, b) => a.sortOrder - b.sortOrder);
         const flat = chapters.flatMap((c) => c.lessons);
-        const mentor = mentors.get(String(data.instructorId ?? "")) ?? INSTRUCTORS[0];
+        const mentor = mentors.get(String(data.instructorId ?? "")) ?? DEFAULT_MENTOR_FALLBACK;
         return {
           id: d.id,
           slug: String(data.slug ?? d.id),

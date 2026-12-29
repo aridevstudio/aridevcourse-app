@@ -36,11 +36,12 @@ import { ReportsManager } from "../components/admin/ReportsManager";
 import { SettingsManager } from "../components/admin/SettingsManager";
 import { UsersManager } from "../components/admin/UsersManager";
 import { AdminOverviewSkeleton } from "../components/shared/Skeleton";
-import { useSiteData } from "../context/SiteDataContext";
+import { broadcastSiteDataUpdated, useSiteData } from "../context/SiteDataContext";
 import {
   downloadAdminBackup,
   fetchAdminOverview,
   formatReadableError,
+  hasSiteProfileInFirestore,
   logoutAdmin,
   seedAllInitialDataToFirestore,
   type AdminOverviewResponse,
@@ -129,6 +130,7 @@ export function AdminPage() {
   const handleDataChange = useCallback(() => {
     void loadOverview();
     void refreshSiteData();
+    broadcastSiteDataUpdated();
   }, [loadOverview, refreshSiteData]);
 
   const formatSeedSummary = useCallback(
@@ -137,7 +139,7 @@ export function AdminPage() {
     []
   );
 
-  // Auto-migrate initial SQLite seed data once when Firestore is empty for verified admin
+  // Auto-migrate initial seed data once only when Firestore is completely uninitialized
   useEffect(() => {
     if (!token || !overview || overviewError || autoSeededRef.current) return;
     const isEmpty =
@@ -152,24 +154,34 @@ export function AdminPage() {
     }
 
     autoSeededRef.current = true;
-    setSeeding(true);
-    setBackupError(null);
-    setSeedMessage("Database Firestore masih kosong. Memindahkan data awal otomatis...");
+    let cancelled = false;
+    void hasSiteProfileInFirestore().then((alreadyInitialized) => {
+      if (cancelled || alreadyInitialized) return;
+      setSeeding(true);
+      setBackupError(null);
+      setSeedMessage("Database Firestore masih kosong. Memindahkan data awal otomatis...");
 
-    void seedAllInitialDataToFirestore()
-      .then((res) => {
-        setSeedMessage(formatSeedSummary(res.counts));
-        handleDataChange();
-      })
-      .catch((err) => {
-        setSeedMessage(null);
-        setBackupError(
-          formatReadableError(err, "Gagal memindahkan data awal ke Firebase Firestore.")
-        );
-      })
-      .finally(() => {
-        setSeeding(false);
-      });
+      void seedAllInitialDataToFirestore()
+        .then((res) => {
+          if (cancelled) return;
+          setSeedMessage(formatSeedSummary(res.counts));
+          handleDataChange();
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setSeedMessage(null);
+          setBackupError(
+            formatReadableError(err, "Gagal memindahkan data awal ke Firebase Firestore.")
+          );
+        })
+        .finally(() => {
+          if (!cancelled) setSeeding(false);
+        });
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [token, overview, overviewError, formatSeedSummary, handleDataChange]);
 
   async function handleLogout() {
