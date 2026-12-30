@@ -14,7 +14,7 @@ export function AboutPage() {
   usePageSeo({
     title: "Tentang Kami",
     description:
-      "Kenali visi, misi, dan pendekatan pembelajaran ARIDEV STUDIO CREATIVE dalam membangun kompetensi digital di Sukabumi dan seluruh Indonesia.",
+      "Kenali visi, misi, dan pendekatan pembelajaran Tekunara dalam membangun kompetensi digital di Sukabumi dan seluruh Indonesia.",
     canonicalPath: "/tentang-kami",
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },
@@ -73,7 +73,7 @@ export function AboutPage() {
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
                 <img
                   src="/src/assets/images/hero_coding_studio_1797174617989.jpg"
-                  alt="Suasana belajar kolaboratif di ARIDEV STUDIO CREATIVE"
+                  alt="Suasana belajar kolaboratif di Tekunara"
                   referrerPolicy="no-referrer"
                   className="aspect-[4/3] w-full object-cover"
                 />

@@ -159,7 +159,7 @@ export function createLayoutPreset(
       x: 50,
       y: 16,
       fontSize: 22,
-      color: "#065f46",
+      color: "#1E3BE0",
       align: "center",
       fontFamily: "sans",
       bold: true,
@@ -207,7 +207,7 @@ export function createLayoutPreset(
       x: 50,
       y: 51,
       fontSize: 54,
-      color: "#064e3b",
+      color: "#111426",
       align: "center",
       fontFamily: "serif",
       bold: true,
@@ -296,15 +296,15 @@ export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplateConfig = {
   signatureDataUrl: "",
   canvasWidth: BASE_CERT_WIDTH,
   canvasHeight: BASE_CERT_HEIGHT,
-  numberPattern: "{SEQ}/ARIDEV-CERT/{ROMAN_MONTH}/{YEAR}",
+  numberPattern: "{SEQ}/TEKUNARA-CERT/{ROMAN_MONTH}/{YEAR}",
   seqDigits: 3,
   resetPolicy: "monthly",
-  defaultPrefixCode: "ARIDEV",
+  defaultPrefixCode: "TEKUNARA",
   city: "Sukabumi",
   dateMode: "completion",
   customIssueDate: new Date().toISOString().slice(0, 10),
   dateFormat: "id_full",
-  issuerName: "PT ARIDEV STUDIO CREATIVE",
+  issuerName: "Tekunara",
   headingText: "SERTIFIKAT KELULUSAN",
   subtitleText: "Diberikan dengan bangga kepada:",
   bodyPrefix: "Atas keberhasilannya menyelesaikan seluruh materi video pada kelas:",
@@ -435,7 +435,7 @@ export function formatCertificateNumber(
   const year = String(date.getFullYear());
   const courseCode = makeCourseAbbrev(courseTitle);
 
-  return (template.numberPattern || "{SEQ}/ARIDEV-CERT/{ROMAN_MONTH}/{YEAR}")
+  return (template.numberPattern || "{SEQ}/TEKUNARA-CERT/{ROMAN_MONTH}/{YEAR}")
     .replace(/\{SEQ\}/g, paddedSeq)
     .replace(/\{ROMAN_MONTH\}/g, romanMonth)
     .replace(/\{MONTH\}/g, monthNum)
@@ -692,7 +692,7 @@ function resolveCanvasFont(style: CertificateElementStyle, scale: number): strin
       ? "Georgia, 'Times New Roman', serif"
       : style.fontFamily === "mono"
       ? "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace"
-      : "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif";
+      : "'Poppins', 'Inter', system-ui, -apple-system, sans-serif";
   const weight = style.bold ? "700" : "400";
   const italic = style.italic ? "italic " : "";
   const px = Math.max(8, Math.round(style.fontSize * scale));
@@ -700,15 +700,15 @@ function resolveCanvasFont(style: CertificateElementStyle, scale: number): strin
 }
 
 function drawFallbackFrame(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Subtle ivory gradient background
+  // Subtle Tekunara blue-tinted ivory gradient background
   const bg = ctx.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0, "#ffffff");
-  bg.addColorStop(1, "#f0fdf4");
+  bg.addColorStop(1, "#eef2ff");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Decorative corner accents
-  ctx.fillStyle = "#064e3b";
+  // Decorative corner accents (Biru #1E3BE0 & Sian #19C3F0)
+  ctx.fillStyle = "#1E3BE0";
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(w * 0.16, 0);
@@ -723,7 +723,7 @@ function drawFallbackFrame(ctx: CanvasRenderingContext2D, w: number, h: number) 
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "#059669";
+  ctx.fillStyle = "#19C3F0";
   ctx.beginPath();
   ctx.moveTo(w * 0.16, 0);
   ctx.lineTo(w * 0.2, 0);
@@ -742,12 +742,12 @@ function drawFallbackFrame(ctx: CanvasRenderingContext2D, w: number, h: number) 
 
   // Outer & inner borders
   const pad = Math.round(w * 0.032);
-  ctx.strokeStyle = "#064e3b";
+  ctx.strokeStyle = "#111426";
   ctx.lineWidth = Math.max(3, w * 0.004);
   ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
   const innerPad = pad + Math.round(w * 0.01);
-  ctx.strokeStyle = "#d97706";
+  ctx.strokeStyle = "#19C3F0";
   ctx.lineWidth = Math.max(1.5, w * 0.0018);
   ctx.strokeRect(innerPad, innerPad, w - innerPad * 2, h - innerPad * 2);
 }

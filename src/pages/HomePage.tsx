@@ -58,9 +58,9 @@ export function HomePage() {
   }, [faqs, settings]);
 
   usePageSeo({
-    title: "ARIDEV STUDIO CREATIVE – Kursus & Pelatihan Digital",
+    title: "Tekunara – Kursus & Pelatihan Digital",
     description:
-      "Kursus coding Sukabumi, pelatihan digital, private class, dan pengembangan skill profesional online & offline bersama PT ARIDEV STUDIO CREATIVE.",
+      "Kursus coding Sukabumi, pelatihan digital, private class, dan pengembangan skill profesional online & offline bersama Tekunara.",
     canonicalPath: "/",
     structuredData,
   });

@@ -190,7 +190,7 @@ export const COURSES: Course[] = [
     seo: {
       title: "Kursus Python Programming untuk Pemula",
       description:
-        "Belajar pemrograman Python secara terstruktur dari dasar hingga proyek otomasi dan pengolahan data di ARIDEV STUDIO CREATIVE.",
+        "Belajar pemrograman Python secara terstruktur dari dasar hingga proyek otomasi dan pengolahan data di Tekunara.",
     },
   },
   {
@@ -263,7 +263,7 @@ export const COURSES: Course[] = [
     seo: {
       title: "Kursus Frontend Development React.js",
       description:
-        "Pelajari React.js, TypeScript, dan Tailwind CSS untuk membangun antarmuka web modern bersama ARIDEV STUDIO CREATIVE.",
+        "Pelajari React.js, TypeScript, dan Tailwind CSS untuk membangun antarmuka web modern bersama Tekunara.",
     },
   },
   {
@@ -336,7 +336,7 @@ export const COURSES: Course[] = [
     seo: {
       title: "Kursus UI/UX Design & Prototyping",
       description:
-        "Belajar UI/UX Design dari riset pengguna, wireframing, hingga design system di ARIDEV STUDIO CREATIVE.",
+        "Belajar UI/UX Design dari riset pengguna, wireframing, hingga design system di Tekunara.",
     },
   },
   {
@@ -482,7 +482,7 @@ export const COURSES: Course[] = [
     seo: {
       title: "Pelatihan Public Speaking & Presentasi Profesional",
       description:
-        "Latih kemampuan berbicara di depan umum dan menyusun presentasi profesional bersama ARIDEV STUDIO CREATIVE.",
+        "Latih kemampuan berbicara di depan umum dan menyusun presentasi profesional bersama Tekunara.",
     },
   },
   {

@@ -137,7 +137,7 @@ const DEFAULT_FAQS_SEED: Omit<FaqRecord, "createdAt" | "updatedAt">[] = [
   {
     id: "faq-pemula",
     question:
-      "Apakah kursus di ARIDEV STUDIO CREATIVE cocok untuk pemula tanpa latar belakang IT?",
+      "Apakah kursus di Tekunara cocok untuk pemula tanpa latar belakang IT?",
     answer:
       "Ya. Sebagian besar program seperti Full-Stack Web Development, Python Programming, UI/UX Design, dan Digital Marketing disusun bertahap dari konsep dasar hingga praktik proyek nyata, sehingga ramah bagi pelajar, mahasiswa non-IT, maupun profesional yang ingin beralih karier.",
     sortOrder: 1,
@@ -157,7 +157,7 @@ const DEFAULT_FAQS_SEED: Omit<FaqRecord, "createdAt" | "updatedAt">[] = [
     question:
       "Di mana lokasi layanan tatap muka dan apakah melayani peserta di luar Sukabumi?",
     answer:
-      "PT ARIDEV STUDIO CREATIVE berbasis di Sukabumi, Jawa Barat untuk kegiatan tatap muka, workshop, dan pelatihan instansi lokal. Peserta maupun mitra dari luar kota tetap dapat mengikuti seluruh kelas reguler, private class, dan webinar secara daring.",
+      "Tekunara berbasis di Sukabumi, Jawa Barat untuk kegiatan tatap muka, workshop, dan pelatihan instansi lokal. Peserta maupun mitra dari luar kota tetap dapat mengikuti seluruh kelas reguler, private class, dan webinar secara daring.",
     sortOrder: 3,
     isPublished: true,
   },
@@ -305,7 +305,7 @@ function normalizeResourcePayload(
         webSrc: sanitizeMediaUrl(p.webSrc ?? p.image, 600000),
         orientation: p.orientation === "portrait" ? "portrait" : "landscape",
         objectPosition: String(p.objectPosition ?? "center").slice(0, 60),
-        alt: String(p.alt ?? p.title ?? "Dokumentasi ARIDEV").slice(0, 300),
+        alt: String(p.alt ?? p.title ?? "Dokumentasi Tekunara").slice(0, 300),
         eventSlug: String(p.eventSlug ?? "").slice(0, 140),
         isFeatured: Boolean(p.isFeatured),
         sortOrder: Number.isFinite(Number(p.sortOrder)) ? Number(p.sortOrder) : 0,

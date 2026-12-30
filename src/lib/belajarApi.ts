@@ -395,7 +395,7 @@ function generateInvoiceCode(): string {
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(
     d.getDate()
   ).padStart(2, "0")}`;
-  return `INV-ARIDEV-${ymd}-${csprngAlnum(4)}`;
+  return `INV-TEKUNARA-${ymd}-${csprngAlnum(4)}`;
 }
 
 async function findPublishedBelajarCourseDocBySlug(slug: string) {
@@ -406,7 +406,7 @@ async function findPublishedBelajarCourseDocBySlug(slug: string) {
 }
 
 const DEFAULT_MENTOR_FALLBACK = {
-  name: "Tim Mentor ARIDEV",
+  name: "Tim Mentor Tekunara",
   role: "Praktisi",
   photo: "",
 };
@@ -501,7 +501,7 @@ export async function fetchBelajarCourses(): Promise<{ items: BelajarCourseSumma
           tools: Array.isArray(data.tools) ? (data.tools as string[]) : [],
           outcomes: Array.isArray(data.outcomes) ? (data.outcomes as string[]) : [],
           instructorId,
-          instructorName: mentor?.name ?? "Tim Mentor ARIDEV",
+          instructorName: mentor?.name ?? "Tim Mentor Tekunara",
           instructorRole: mentor?.role ?? "Praktisi",
           instructorPhoto: mentor?.photo ?? "",
           isFeatured: Boolean(data.isFeatured),
@@ -684,7 +684,7 @@ export async function fetchBelajarCourseBySlug(
         tools: Array.isArray(courseData.tools) ? (courseData.tools as string[]) : [],
         outcomes: Array.isArray(courseData.outcomes) ? (courseData.outcomes as string[]) : [],
         instructorId,
-        instructorName: mentor?.name ?? "Tim Mentor ARIDEV",
+        instructorName: mentor?.name ?? "Tim Mentor Tekunara",
         instructorRole: mentor?.role ?? "Praktisi",
         instructorPhoto: mentor?.photo ?? "",
         isFeatured: Boolean(courseData.isFeatured),
@@ -807,7 +807,7 @@ export async function syncGoogleStudentToFirestore(profile: {
       const data = snap.data();
       if (data.isActive === false) {
         throw new ApiError(
-          "Akun Anda sedang dinonaktifkan oleh admin. Hubungi admin ARIDEV untuk mengaktifkan kembali.",
+          "Akun Anda sedang dinonaktifkan oleh admin. Hubungi admin Tekunara untuk mengaktifkan kembali.",
           403
         );
       }
@@ -828,7 +828,7 @@ export async function syncGoogleStudentToFirestore(profile: {
 
     await setDoc(ref, {
       id: profile.uid,
-      fullName: (profile.displayName || "Siswa ARIDEV").slice(0, 160),
+      fullName: (profile.displayName || "Siswa Tekunara").slice(0, 160),
       email: profile.email.toLowerCase().slice(0, 200),
       phone: "",
       avatarUrl: (profile.photoURL || "").slice(0, 600),
@@ -843,7 +843,7 @@ export async function syncGoogleStudentToFirestore(profile: {
       expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       student: {
         id: profile.uid,
-        fullName: profile.displayName || "Siswa ARIDEV",
+        fullName: profile.displayName || "Siswa Tekunara",
         email: profile.email.toLowerCase(),
         phone: "",
         avatarUrl: profile.photoURL || "",
@@ -866,7 +866,7 @@ export async function loginBelajarWithGoogle(
   return syncGoogleStudentToFirestore({
     uid: user.uid,
     email: user.email,
-    displayName: user.displayName || "Siswa ARIDEV",
+    displayName: user.displayName || "Siswa Tekunara",
     photoURL: user.photoURL || "",
   });
 }
@@ -1206,7 +1206,7 @@ export async function fetchMyBelajarEnrollments(
           courseLevel: String(c.level ?? "Pemula"),
           courseThumbnail: String(c.thumbnail ?? ""),
           totalDurationLabel: String(c.totalDurationLabel ?? ""),
-          instructorName: mentor?.name ?? "Tim Mentor ARIDEV",
+          instructorName: mentor?.name ?? "Tim Mentor Tekunara",
           priceSnapshot: Number(e.priceSnapshot ?? 0),
           accessStatus: String(e.accessStatus ?? "menunggu_konfirmasi") as
             | "aktif"
@@ -1547,7 +1547,7 @@ export async function fetchAdminBelajarCourses(
           tools: Array.isArray(data.tools) ? (data.tools as string[]) : [],
           outcomes: Array.isArray(data.outcomes) ? (data.outcomes as string[]) : [],
           instructorId: String(data.instructorId ?? ""),
-          instructorName: mentor?.name ?? "Tim Mentor ARIDEV",
+          instructorName: mentor?.name ?? "Tim Mentor Tekunara",
           instructorRole: mentor?.role ?? "Praktisi",
           instructorPhoto: mentor?.photo ?? "",
           isFeatured: Boolean(data.isFeatured),
@@ -1603,7 +1603,7 @@ export async function createAdminBelajarCourse(
     return {
       item: {
         ...docData,
-        instructorName: "Tim Mentor ARIDEV",
+        instructorName: "Tim Mentor Tekunara",
         instructorRole: "Praktisi",
         instructorPhoto: "",
         chapterCount: 0,
@@ -1652,7 +1652,7 @@ export async function updateAdminBelajarCourse(
     return {
       item: {
         ...docData,
-        instructorName: "Tim Mentor ARIDEV",
+        instructorName: "Tim Mentor Tekunara",
         instructorRole: "Praktisi",
         instructorPhoto: "",
         chapterCount: 0,
@@ -1969,7 +1969,7 @@ export async function replyAdminBelajarDiscussion(
       courseId: payload.courseId,
       lessonId: payload.lessonId,
       authorType: "mentor",
-      authorName: (payload.authorName || "Mentor ARIDEV").slice(0, 160),
+      authorName: (payload.authorName || "Mentor Tekunara").slice(0, 160),
       studentId: null,
       body: payload.body.trim().slice(0, 3000),
       parentId: payload.parentId || null,
@@ -2043,7 +2043,7 @@ export async function reviewAdminBelajarPayment(
   paymentId: string,
   payload: { action: "approve" | "reject"; rejectionReason?: string }
 ): Promise<{ ok: boolean; status: string }> {
-  const reviewer = auth.currentUser?.email ?? "Admin ARIDEV";
+  const reviewer = auth.currentUser?.email ?? "Admin Tekunara";
   const nextStatus = payload.action === "approve" ? "disetujui" : "ditolak";
   try {
     const payRef = doc(db, "belajar_payments", paymentId);
@@ -2486,7 +2486,7 @@ export async function submitCourseReview(
     const studentName = (
       (studentSnap.exists() ? String(studentSnap.data()?.fullName ?? "") : "") ||
       auth.currentUser?.displayName ||
-      "Peserta ARIDEV"
+      "Peserta Tekunara"
     )
       .trim()
       .slice(0, 160);
@@ -2502,7 +2502,7 @@ export async function submitCourseReview(
       await updateDoc(revRef, {
         rating,
         comment,
-        studentName: studentName.length >= 2 ? studentName : "Peserta ARIDEV",
+        studentName: studentName.length >= 2 ? studentName : "Peserta Tekunara",
         studentAvatarUrl,
         updatedAt: serverTimestamp(),
       });
@@ -2542,7 +2542,7 @@ export async function submitCourseReview(
       id: rid,
       courseId,
       studentId: uid,
-      studentName: studentName.length >= 2 ? studentName : "Peserta ARIDEV",
+      studentName: studentName.length >= 2 ? studentName : "Peserta Tekunara",
       studentAvatarUrl,
       rating,
       comment,

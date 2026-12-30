@@ -15,7 +15,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Kursus Programming Fundamentals",
       description:
-        "Pelajari dasar pemrograman, logika algoritma, dan struktur data bersama ARIDEV STUDIO CREATIVE di Sukabumi atau secara online.",
+        "Pelajari dasar pemrograman, logika algoritma, dan struktur data bersama Tekunara di Sukabumi atau secara online.",
     },
   },
   {
@@ -31,7 +31,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Kursus Web Development Sukabumi & Online",
       description:
-        "Program kursus Web Development praktis dari dasar hingga siap membangun situs web modern di ARIDEV STUDIO CREATIVE.",
+        "Program kursus Web Development praktis dari dasar hingga siap membangun situs web modern di Tekunara.",
     },
   },
   {
@@ -63,7 +63,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Kursus Backend Development & API",
       description:
-        "Pelajari pengembangan server, perancangan API, dan keamanan aplikasi web bersama mentor di ARIDEV STUDIO CREATIVE.",
+        "Pelajari pengembangan server, perancangan API, dan keamanan aplikasi web bersama mentor di Tekunara.",
     },
   },
   {
@@ -95,7 +95,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Kursus Python Programming",
       description:
-        "Belajar Python dari nol untuk pemula, mahasiswa, dan profesional bersama ARIDEV STUDIO CREATIVE.",
+        "Belajar Python dari nol untuk pemula, mahasiswa, dan profesional bersama Tekunara.",
     },
   },
   {
@@ -159,7 +159,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Kursus Graphic Design & Identitas Visual",
       description:
-        "Pelajari prinsip desain grafis, tipografi, dan penyusunan aset visual profesional di ARIDEV STUDIO CREATIVE.",
+        "Pelajari prinsip desain grafis, tipografi, dan penyusunan aset visual profesional di Tekunara.",
     },
   },
   {
@@ -191,7 +191,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Kursus Mobile Development",
       description:
-        "Pelajari dasar hingga praktik pembuatan aplikasi mobile Android dan lintas platform bersama ARIDEV STUDIO CREATIVE.",
+        "Pelajari dasar hingga praktik pembuatan aplikasi mobile Android dan lintas platform bersama Tekunara.",
     },
   },
   {
@@ -225,7 +225,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Pelatihan Public Speaking Profesional",
       description:
-        "Tingkatkan kepercayaan diri dan kemampuan berbicara di depan umum secara terstruktur bersama ARIDEV STUDIO CREATIVE.",
+        "Tingkatkan kepercayaan diri dan kemampuan berbicara di depan umum secara terstruktur bersama Tekunara.",
     },
   },
   {
@@ -369,7 +369,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Pelatihan Presentation Skills",
       description:
-        "Tingkatkan kualitas penyusunan slide dan penyampaian presentasi profesional bersama ARIDEV STUDIO CREATIVE.",
+        "Tingkatkan kualitas penyusunan slide dan penyampaian presentasi profesional bersama Tekunara.",
     },
   },
   {
@@ -401,7 +401,7 @@ export const CATEGORIES: Category[] = [
     seo: {
       title: "Program Career Development & Persiapan Karier",
       description:
-        "Persiapkan CV, portofolio, dan wawancara kerja bidang teknologi bersama ARIDEV STUDIO CREATIVE.",
+        "Persiapkan CV, portofolio, dan wawancara kerja bidang teknologi bersama Tekunara.",
     },
   },
 ];

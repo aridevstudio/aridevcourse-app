@@ -91,7 +91,7 @@ function serializeTicket(id: string, raw: Record<string, unknown>): EventTicketI
     ticketCode: String(raw.ticketCode ?? ""),
     eventId: String(raw.eventId ?? ""),
     eventSlug: String(raw.eventSlug ?? ""),
-    eventTitle: String(raw.eventTitle ?? "Event ARIDEV"),
+    eventTitle: String(raw.eventTitle ?? "Event Tekunara"),
     eventFormat: String(raw.eventFormat ?? "Online"),
     eventDate: String(raw.eventDate ?? ""),
     eventTime: String(raw.eventTime ?? ""),
@@ -152,7 +152,7 @@ export async function createOrGetEventTicket(
     if (!studentSnap.exists()) {
       await setDoc(studentRef, {
         id: user.uid,
-        fullName: (participantInfo?.fullName || user.displayName || "Peserta ARIDEV").trim().slice(0, 160),
+        fullName: (participantInfo?.fullName || user.displayName || "Peserta Tekunara").trim().slice(0, 160),
         email: (user.email || "").toLowerCase().slice(0, 200),
         phone: (participantInfo?.phone || "").trim().slice(0, 40),
         avatarUrl: sanitizeHttpUrl(user.photoURL, 600),
@@ -170,7 +170,7 @@ export async function createOrGetEventTicket(
       participantInfo?.fullName ||
       String(studentData.fullName ?? "") ||
       user.displayName ||
-      "Peserta ARIDEV"
+      "Peserta Tekunara"
     )
       .trim()
       .slice(0, 160);
@@ -192,7 +192,7 @@ export async function createOrGetEventTicket(
       eventTime: eventTime.slice(0, 60),
       eventLocation: event.location.slice(0, 200),
       studentId: user.uid,
-      studentName: finalName.length >= 2 ? finalName : "Peserta ARIDEV",
+      studentName: finalName.length >= 2 ? finalName : "Peserta Tekunara",
       studentEmail: finalEmail,
       studentPhone: finalPhone,
       amount,
@@ -668,32 +668,46 @@ export async function renderEventTicketCardToCanvas(
   ctx.strokeStyle = "#cbd5e1";
   ctx.stroke();
 
-  // Top emerald brand accent panel header
+  // Top Tekunara brand accent panel header (Tinta #111426)
   ctx.save();
   drawRoundedRect(ctx, 24, 24, w - 48, 136, 28);
   ctx.clip();
-  ctx.fillStyle = "#022c22";
+  ctx.fillStyle = "#111426";
   ctx.fillRect(24, 24, w - 48, 136);
   ctx.restore();
-  // Square bottom edge of header
-  ctx.fillStyle = "#022c22";
+  // Square bottom edge of header + thin Tekunara Blue stripe
+  ctx.fillStyle = "#111426";
   ctx.fillRect(24, 120, w - 48, 40);
+  ctx.fillStyle = "#1E3BE0";
+  ctx.fillRect(24, 156, w - 48, 4);
+
+  // Draw crisp Tekunara mark on header left
+  const mx = 64;
+  const my = 58;
+  ctx.fillStyle = "#19C3F0";
+  ctx.beginPath();
+  ctx.arc(mx + 10, my + 21, 8.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(mx + 1.5, my + 37, 17, 17);
+  ctx.fillRect(mx + 22, my + 20, 17, 34);
+  ctx.fillRect(mx + 42.5, my + 2, 17, 52);
 
   // Header copy
-  ctx.fillStyle = "#34d399";
-  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillStyle = "#19C3F0";
+  ctx.font = "700 15px 'Poppins', system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("KARTU PESERTA DIGITAL · REGISTRASI ULANG EVENT", 64, 70, 740);
+  ctx.fillText("KARTU PESERTA DIGITAL · REGISTRASI ULANG", mx + 76, 76, 660);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 30px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("PT ARIDEV STUDIO CREATIVE", 64, 118, 740);
+  ctx.font = "800 32px 'Poppins', system-ui, sans-serif";
+  ctx.fillText("tekunara", mx + 76, 118, 660);
 
   // Format badge top right
   ctx.textAlign = "right";
-  ctx.fillStyle = "#a7f3d0";
-  ctx.font = "700 17px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(`FORMAT: ${ticket.eventFormat.toUpperCase()}`, w - 64, 70, 320);
+  ctx.fillStyle = "#19C3F0";
+  ctx.font = "700 16px 'JetBrains Mono', ui-monospace, monospace";
+  ctx.fillText(`FORMAT: ${ticket.eventFormat.toUpperCase()}`, w - 64, 76, 320);
   ctx.fillStyle = "#ffffff";
   ctx.font = "700 22px 'JetBrains Mono', ui-monospace, monospace";
   ctx.fillText(ticket.ticketCode, w - 64, 118, 320);
@@ -719,12 +733,12 @@ export async function renderEventTicketCardToCanvas(
 
   // Section 1: Event Title
   ctx.textAlign = "left";
-  ctx.fillStyle = "#047857";
-  ctx.font = "700 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillStyle = "#1E3BE0";
+  ctx.font = "700 14px 'Poppins', system-ui, sans-serif";
   ctx.fillText("NAMA KEGIATAN", col1X, 200, fullLeftW);
 
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 26px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillStyle = "#111426";
+  ctx.font = "700 26px 'Poppins', system-ui, sans-serif";
   const titleLines = wrapLines(ctx, ticket.eventTitle, fullLeftW, 2);
   const titleStartY = 236;
   const titleLineH = 34;
@@ -736,7 +750,7 @@ export async function renderEventTicketCardToCanvas(
   // Section 2: Schedule (Col 1) & Location (Col 2)
   const row1LabelY = Math.max(296, titleBottomY + 34);
   ctx.fillStyle = "#64748b";
-  ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "600 14px 'Poppins', system-ui, sans-serif";
   ctx.fillText("JADWAL PELAKSANAAN", col1X, row1LabelY, col1W);
   ctx.fillText("LOKASI KEGIATAN", col2X, row1LabelY, col2W);
 
@@ -751,7 +765,7 @@ export async function renderEventTicketCardToCanvas(
     ctx.fillText(line, col1X, row1ValY + idx * row1LineH, col1W);
   });
 
-  ctx.font = "600 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "600 17px 'Poppins', system-ui, sans-serif";
   const locLines = wrapLines(ctx, ticket.eventLocation || "Sukabumi", col2W, 2);
   locLines.forEach((line, idx) => {
     ctx.fillText(line, col2X, row1ValY + idx * row1LineH, col2W);
@@ -772,19 +786,19 @@ export async function renderEventTicketCardToCanvas(
   // Section 3: Participant Details (Col 1 & Col 2)
   const row2LabelY = dividerY + 32;
   ctx.fillStyle = "#64748b";
-  ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "600 14px 'Poppins', system-ui, sans-serif";
   ctx.fillText("NAMA PESERTA", col1X, row2LabelY, col1W);
   ctx.fillText("EMAIL TERDAFTAR", col2X, row2LabelY, col2W);
 
   const row2ValY = row2LabelY + 28;
   ctx.fillStyle = "#0f172a";
-  ctx.font = "800 22px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "800 22px 'Poppins', system-ui, sans-serif";
   const nameLines = wrapLines(ctx, ticket.studentName || "Peserta", col1W, 2);
   nameLines.forEach((line, idx) => {
     ctx.fillText(line, col1X, row2ValY + idx * 28, col1W);
   });
 
-  ctx.font = "500 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "500 17px 'Poppins', system-ui, sans-serif";
   ctx.fillStyle = "#334155";
   const emailLines = wrapLines(ctx, ticket.studentEmail || "-", col2W, 2);
   emailLines.forEach((line, idx) => {
@@ -808,7 +822,7 @@ export async function renderEventTicketCardToCanvas(
 
   const footerTextW = fullLeftW - 44;
   ctx.fillStyle = ticket.checkedInAt ? "#065f46" : "#0f172a";
-  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "700 16px 'Poppins', system-ui, sans-serif";
   ctx.fillText(
     ticket.checkedInAt
       ? "STATUS: SUDAH REGISTRASI ULANG (HADIR)"
@@ -819,7 +833,7 @@ export async function renderEventTicketCardToCanvas(
   );
 
   ctx.fillStyle = "#475569";
-  ctx.font = "500 15px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "500 15px 'Poppins', system-ui, sans-serif";
   const noteText = ticket.checkedInAt
     ? `Terverifikasi hadir pada ${new Date(ticket.checkedInAt).toLocaleString("id-ID")}`
     : offlineCheckInNote?.trim() ||
@@ -852,7 +866,7 @@ export async function renderEventTicketCardToCanvas(
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#64748b";
-  ctx.font = "600 14px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "600 14px 'Poppins', system-ui, sans-serif";
   ctx.fillText("KODE TIKET PESERTA", qrCenterX, qrTop + qrBoxSize + 50, 340);
 
   ctx.fillStyle = "#022c22";
@@ -860,7 +874,7 @@ export async function renderEventTicketCardToCanvas(
   ctx.fillText(ticket.ticketCode, qrCenterX, qrTop + qrBoxSize + 92, 340);
 
   ctx.fillStyle = "#047857";
-  ctx.font = "700 13px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "700 13px 'Poppins', system-ui, sans-serif";
   ctx.fillText("SCAN / SEBUTKAN KODE SAAT CHECK-IN", qrCenterX, qrTop + qrBoxSize + 128, 340);
 }
 

@@ -11,7 +11,7 @@ export const ARTICLES: Article[] = [
     excerpt:
       "Pelajari urutan materi yang tepat mulai dari HTML, CSS, JavaScript hingga memilih framework agar proses belajar coding tidak membingungkan.",
     coverImage: "/src/assets/images/article_digital_career_1797174618383.jpg",
-    authorLabel: "Tim Redaksi Edukasi ARIDEV STUDIO CREATIVE",
+    authorLabel: "Tim Redaksi Edukasi Tekunara",
     isPublished: true,
     content: [
       {
@@ -51,7 +51,7 @@ export const ARTICLES: Article[] = [
     excerpt:
       "Kemampuan menulis kode atau merancang desain perlu diimbangi dengan komunikasi efektif, manajemen waktu, dan pemecahan masalah tim.",
     coverImage: "",
-    authorLabel: "Tim Redaksi Edukasi ARIDEV STUDIO CREATIVE",
+    authorLabel: "Tim Redaksi Edukasi Tekunara",
     isPublished: true,
     content: [
       {
@@ -84,7 +84,7 @@ export const ARTICLES: Article[] = [
     excerpt:
       "Akses pendidikan teknologi yang terstruktur membantu pelajar, perguruan tinggi, serta pelaku usaha daerah beradaptasi dengan kebutuhan ekonomi digital.",
     coverImage: "",
-    authorLabel: "Tim Redaksi Edukasi ARIDEV STUDIO CREATIVE",
+    authorLabel: "Tim Redaksi Edukasi Tekunara",
     isPublished: true,
     content: [
       {

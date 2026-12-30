@@ -160,7 +160,7 @@ export function EventTicketProofModal({
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
           <div className="flex items-center gap-2 font-bold text-slate-900">
             <CreditCard className="h-4 w-4 text-brand-700" aria-hidden="true" />
-            <span>Rekening / QRIS Resmi ARIDEV STUDIO</span>
+            <span>Rekening / QRIS Resmi Tekunara</span>
           </div>
           <p className="mt-1 leading-relaxed text-slate-600">
             {paymentInfo?.instructions ||

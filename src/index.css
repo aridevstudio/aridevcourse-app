@@ -1,21 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Brand palette derived from ARIDEV COURSE logo (Forest Green & Deep Charcoal) */
-  --color-brand-50: #effaf1;
-  --color-brand-100: #d9f2dd;
-  --color-brand-200: #b5e4be;
-  --color-brand-300: #84cf95;
-  --color-brand-400: #4cb567;
-  --color-brand-500: #249644;
-  --color-brand-600: #0f7a2d;
-  --color-brand-700: #066421;
-  --color-brand-800: #05501b;
-  --color-brand-900: #093d18;
-  --color-brand-950: #0a1612;
+  /* Official Tekunara brand palette: Biru (#1E3BE0), Sian (#19C3F0), Tinta (#111426), Putih (#FFFFFF) */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #dce3ff;
+  --color-brand-200: #becbff;
+  --color-brand-300: #8ea6ff;
+  --color-brand-400: #19c3f0;
+  --color-brand-500: #2b4cf5;
+  --color-brand-600: #1e3be0;
+  --color-brand-700: #1e3be0;
+  --color-brand-800: #162eb8;
+  --color-brand-900: #16236e;
+  --color-brand-950: #111426;
+
+  --color-tekunara-blue: #1e3be0;
+  --color-tekunara-cyan: #19c3f0;
+  --color-tekunara-ink: #111426;
 }
 
 @layer base {
@@ -31,7 +35,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #066421;
+    outline: 2px solid #1e3be0;
     outline-offset: 2px;
   }
 }

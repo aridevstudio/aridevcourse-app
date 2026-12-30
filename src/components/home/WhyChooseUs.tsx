@@ -11,7 +11,7 @@ export function WhyChooseUs() {
             <SectionHeading
               kicker="Mengapa Memilih Kami"
               title="Pendekatan Belajar yang Terarah pada Keterampilan Nyata"
-              description="Setiap program di ARIDEV STUDIO CREATIVE menekankan pemahaman konsep yang kuat, praktik langsung, dan pendampingan berkelanjutan."
+              description="Setiap program di Tekunara menekankan pemahaman konsep yang kuat, praktik langsung, dan pendampingan berkelanjutan."
             />
           </div>
 

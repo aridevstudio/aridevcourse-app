@@ -337,7 +337,7 @@ export function BelajarManager({ token }: { token: string }) {
         courseId: d.courseId,
         lessonId: d.lessonId,
         parentId: d.id,
-        authorName: "Mentor ARIDEV",
+        authorName: "Mentor Tekunara",
         body: replyText.trim(),
       });
       setReplyTargetId(null);

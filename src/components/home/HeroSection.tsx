@@ -63,7 +63,7 @@ export function HeroSection() {
             <div className="h-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
               <img
                 src="/src/assets/images/hero_coding_studio_1797174617989.jpg"
-                alt="Peserta belajar pengembangan aplikasi digital dan berdiskusi bersama mentor di ruang belajar ARIDEV STUDIO CREATIVE"
+                alt="Peserta belajar pengembangan aplikasi digital dan berdiskusi bersama mentor di ruang belajar Tekunara"
                 referrerPolicy="no-referrer"
                 className="aspect-[16/10] h-full w-full object-cover lg:aspect-auto"
               />

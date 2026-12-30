@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   signInAdminWithGoogle,
@@ -7,6 +7,7 @@ import {
 } from "../../lib/firebaseAuth";
 import { ADMIN_EMAIL, isCurrentUserAdmin } from "../../lib/firebaseDb";
 import { AdminAuthCheckingSkeleton } from "../shared/Skeleton";
+import { TekunaraMark } from "../shared/TekunaraLogo";
 
 interface AdminAuthGateProps {
   onAuthenticated: (token: string, adminLabel: string) => void;
@@ -79,14 +80,14 @@ export function AdminAuthGate({ onAuthenticated }: AdminAuthGateProps) {
         <div className="rounded-2xl border border-slate-800 bg-white p-7 text-slate-900 shadow-2xl sm:p-8">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 text-white">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              <TekunaraMark variant="blue" className="h-7 w-7" />
             </div>
             <div>
               <h1 className="text-lg font-bold tracking-tight text-slate-900">
                 Masuk Dashboard Admin
               </h1>
               <p className="text-xs text-slate-500">
-                PT ARIDEV STUDIO CREATIVE
+                Tekunara — Tekun berlatih, tumbuh berkarya.
               </p>
             </div>
           </div>

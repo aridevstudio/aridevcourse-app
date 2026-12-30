@@ -590,7 +590,7 @@ export async function exportFirestoreBackup(options?: {
 
   const payload: BackupFilePayload = {
     schemaVersion: BACKUP_SCHEMA_VERSION,
-    app: "PT ARIDEV STUDIO CREATIVE",
+    app: "Tekunara",
     engine: "Firebase Firestore",
     exportedAt,
     exportedBy: auth.currentUser.email ?? "admin",
@@ -599,7 +599,7 @@ export async function exportFirestoreBackup(options?: {
     data: dataMap,
   };
 
-  const fileName = `aridev-firestore-backup-${formatBackupTimestampForFilename(now)}.json`;
+  const fileName = `tekunara-firestore-backup-${formatBackupTimestampForFilename(now)}.json`;
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: "application/json",
   });
@@ -640,7 +640,7 @@ export async function parseAndValidateBackupFile(file: File): Promise<ParsedBack
 
   if (!isPlainObject(rawJson) || !isPlainObject(rawJson.data)) {
     throw new Error(
-      "Struktur file backup tidak dikenali. Pastikan file berasal dari fitur Backup JSON Aridev."
+      "Struktur file backup tidak dikenali. Pastikan file berasal dari fitur Backup JSON Tekunara."
     );
   }
 
@@ -1023,7 +1023,7 @@ function normalizeDocForWrite(
         id: docId,
         courseId: courseId.slice(0, 128),
         studentId: studentId.slice(0, 128),
-        studentName: (studentNameRaw.length >= 2 ? studentNameRaw : "Peserta ARIDEV").slice(0, 160),
+        studentName: (studentNameRaw.length >= 2 ? studentNameRaw : "Peserta Tekunara").slice(0, 160),
         studentAvatarUrl: sanitizeMediaUrl(cleaned.studentAvatarUrl, 600),
         rating,
         comment,
@@ -1134,7 +1134,7 @@ function normalizeDocForWrite(
         ticketCode: String(isExisting ? existingData?.ticketCode ?? cleaned.ticketCode : cleaned.ticketCode ?? docId).slice(0, 40),
         eventId: String(isExisting ? existingData?.eventId ?? cleaned.eventId : cleaned.eventId ?? "").slice(0, 128),
         eventSlug: String(cleaned.eventSlug ?? "").slice(0, 140),
-        eventTitle: String(cleaned.eventTitle ?? "Event ARIDEV").slice(0, 200),
+        eventTitle: String(cleaned.eventTitle ?? "Event Tekunara").slice(0, 200),
         eventFormat: String(cleaned.eventFormat ?? "Online").slice(0, 40),
         eventDate: String(cleaned.eventDate ?? "").slice(0, 60),
         eventTime: String(cleaned.eventTime ?? "").slice(0, 60),
@@ -1200,7 +1200,7 @@ function normalizeDocForWrite(
       ]);
       data.id = docId;
       data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
-      data.title = String(data.title ?? "Program ARIDEV").slice(0, 200) || "Program ARIDEV";
+      data.title = String(data.title ?? "Program Tekunara").slice(0, 200) || "Program Tekunara";
       data.category = String(data.category ?? "Teknologi").slice(0, 100) || "Teknologi";
       data.totalMeetings =
         data.totalMeetings === null ||
@@ -1245,7 +1245,7 @@ function normalizeDocForWrite(
       ]);
       data.id = docId;
       data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
-      data.title = String(data.title ?? "Event ARIDEV").slice(0, 200) || "Event ARIDEV";
+      data.title = String(data.title ?? "Event Tekunara").slice(0, 200) || "Event Tekunara";
       data.eventDate = String(data.eventDate ?? "").slice(0, 60);
       data.status = String(data.status ?? "upcoming").slice(0, 40) || "upcoming";
       data.poster = sanitizeMediaUrl(cleaned.poster, 600000);
@@ -1297,7 +1297,7 @@ function normalizeDocForWrite(
       ]);
       data.id = docId;
       data.slug = String(data.slug ?? docId).slice(0, 140) || docId;
-      data.title = String(data.title ?? "Kelas ARIDEV").slice(0, 200) || "Kelas ARIDEV";
+      data.title = String(data.title ?? "Kelas Tekunara").slice(0, 200) || "Kelas Tekunara";
       data.thumbnail = sanitizeMediaUrl(cleaned.thumbnail, 600000);
       data.trailerUrl = sanitizeHttpUrl(cleaned.trailerUrl, 500);
       data.isPublished = Boolean(cleaned.isPublished);

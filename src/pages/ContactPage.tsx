@@ -31,7 +31,7 @@ export function ContactPage() {
   usePageSeo({
     title: "Kontak & Konsultasi Program",
     description:
-      "Konsultasikan pilihan kursus coding, private class, pelatihan korporasi, atau pendaftaran event bersama ARIDEV STUDIO CREATIVE.",
+      "Konsultasikan pilihan kursus coding, private class, pelatihan korporasi, atau pendaftaran event bersama Tekunara.",
     canonicalPath: "/kontak",
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },
@@ -610,7 +610,7 @@ export function ContactPage() {
                           href={whatsappDirectUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
+                          className="inline-flex items-center rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-800"
                         >
                           Kirim via WhatsApp Resmi
                         </a>

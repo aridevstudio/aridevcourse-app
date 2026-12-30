@@ -43,7 +43,7 @@ export interface SeedBelajarCourse {
 
 export const DEFAULT_BELAJAR_PAYMENT_INFO = {
   instructions:
-    "Lakukan transfer sesuai nominal tagihan ke rekening resmi PT ARIDEV STUDIO CREATIVE, lalu upload bukti transfer (JPG, PNG, WebP, atau PDF) melalui Dashboard Siswa. Admin akan memverifikasi dan mengaktifkan akses kelas Anda.",
+    "Lakukan transfer sesuai nominal tagihan ke rekening resmi Tekunara, lalu upload bukti transfer (JPG, PNG, WebP, atau PDF) melalui Dashboard Siswa. Admin akan memverifikasi dan mengaktifkan akses kelas Anda.",
   accounts: [] as { bankName: string; accountNumber: string; accountHolder: string }[],
   qrisImageUrl: "",
   whatsappConfirmNote:
@@ -91,7 +91,7 @@ export const SEED_BELAJAR_COURSES: SeedBelajarCourse[] = [
             durationSeconds: 680,
             isFreePreview: true,
             resources: [
-              { title: "Artikel Panduan ARIDEV", url: "https://course.aridevstudio.com/artikel" },
+              { title: "Artikel Panduan Tekunara", url: "https://course.aridevstudio.com/artikel" },
             ],
           },
           {

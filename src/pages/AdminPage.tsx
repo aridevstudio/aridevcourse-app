@@ -36,6 +36,7 @@ import { ReportsManager } from "../components/admin/ReportsManager";
 import { SettingsManager } from "../components/admin/SettingsManager";
 import { UsersManager } from "../components/admin/UsersManager";
 import { AdminOverviewSkeleton } from "../components/shared/Skeleton";
+import { TekunaraLogo } from "../components/shared/TekunaraLogo";
 import { broadcastSiteDataUpdated, useSiteData } from "../context/SiteDataContext";
 import {
   downloadAdminBackup,
@@ -82,8 +83,8 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[]
 
 export function AdminPage() {
   usePageSeo({
-    title: "Admin Dashboard | PT ARIDEV STUDIO CREATIVE",
-    description: "Panel administrasi internal PT ARIDEV STUDIO CREATIVE.",
+    title: "Admin Dashboard | Tekunara",
+    description: "Panel administrasi internal Tekunara.",
     canonicalPath: "/admin",
     noIndex: true,
   });
@@ -250,12 +251,10 @@ export function AdminPage() {
     <div className="flex h-full flex-col justify-between bg-brand-950 text-slate-200">
       <div>
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <Link to="/" className="space-y-0.5">
-            <span className="block text-sm font-bold tracking-tight text-white">
-              ARIDEV ADMIN
-            </span>
-            <span className="block font-mono text-[10px] text-brand-400">
-              Firebase Firestore
+          <Link to="/" className="space-y-1">
+            <TekunaraLogo variant="dark" size="sm" />
+            <span className="block font-mono text-[10px] tracking-wider text-brand-400 uppercase">
+              Admin Panel
             </span>
           </Link>
           <button
@@ -310,7 +309,7 @@ export function AdminPage() {
           type="button"
           onClick={() => void handleSeedFirestore()}
           disabled={seeding}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-medium text-emerald-300 hover:bg-white/5 hover:text-emerald-200 disabled:opacity-60"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-medium text-brand-400 hover:bg-white/5 hover:text-white disabled:opacity-60"
         >
           <RefreshCw
             className={`h-4 w-4 shrink-0 ${seeding ? "animate-spin" : ""}`}
@@ -515,7 +514,7 @@ export function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("belajar")}
-                      className="rounded-lg bg-brand-950 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-brand-900"
+                      className="rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-900"
                     >
                       + Kelola LMS Kelas Video
                     </button>

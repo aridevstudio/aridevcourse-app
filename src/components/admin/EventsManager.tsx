@@ -262,7 +262,7 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
           .filter(Boolean),
         agenda: form.agenda.filter((a) => a.topic.trim().length > 0),
         isPublished: form.isPublished,
-        seo: { title: `${form.title} | ARIDEV STUDIO`, description: form.description },
+        seo: { title: `${form.title} | Tekunara`, description: form.description },
       };
 
       let savedId = editingId;
@@ -690,7 +690,7 @@ export function EventsManager({ token, onDataChange }: EventsManagerProps) {
                             onChange={(e) =>
                               setForm({ ...form, meetingPasscode: e.target.value })
                             }
-                            placeholder="Contoh: ARIDEV2026"
+                            placeholder="Contoh: TEKUNARA2026"
                             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
                           />
                         </div>

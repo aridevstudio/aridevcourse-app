@@ -89,7 +89,7 @@ export function BelajarDashboardPage() {
   usePageSeo({
     title: "Dashboard Siswa | Akses Kelas & Pembayaran",
     description:
-      "Kelola akses kelas video, upload bukti pembayaran manual, lihat riwayat transaksi, dan unduh sertifikat di ARIDEV LMS.",
+      "Kelola akses kelas video, upload bukti pembayaran manual, lihat riwayat transaksi, dan unduh sertifikat di Tekunara LMS.",
     canonicalPath: "/belajar/dashboard",
     noIndex: true,
   });
@@ -374,12 +374,12 @@ export function BelajarDashboardPage() {
                   className="h-14 w-14 rounded-2xl border border-white/20 object-cover"
                 />
               ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/20 text-lg font-bold text-emerald-300">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#19C3F0]/20 text-lg font-bold text-[#19C3F0]">
                   {initials || "S"}
                 </div>
               )}
               <div>
-                <p className="text-xs font-medium text-emerald-300">
+                <p className="text-xs font-medium text-brand-400">
                   Dashboard Siswa ·{" "}
                   {student.authProvider === "google" || student.authProvider === "both"
                     ? "Akun Google SSO"
@@ -395,7 +395,7 @@ export function BelajarDashboardPage() {
             <div className="flex flex-wrap gap-2.5">
               <Link
                 to="/belajar"
-                className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-brand-950 hover:bg-emerald-400"
+                className="rounded-xl bg-[#19C3F0] px-4 py-2.5 text-xs font-semibold text-[#111426] hover:bg-[#3cd0f5]"
               >
                 Jelajahi Kelas Video
               </Link>
@@ -426,7 +426,7 @@ export function BelajarDashboardPage() {
             </div>
             <div>
               <p className="text-slate-400">Tagihan Proses</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-emerald-300 tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-bold text-brand-400 tabular-nums">
                 {pendingPaymentCount}
               </p>
             </div>

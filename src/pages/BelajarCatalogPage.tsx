@@ -40,7 +40,7 @@ function CourseThumbnail({
   if (!safe) {
     return (
       <div className="flex aspect-square w-full flex-col items-center justify-center bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 p-4 text-center text-white">
-        <BookOpen className="h-7 w-7 text-emerald-300" aria-hidden="true" />
+        <BookOpen className="h-7 w-7 text-brand-400" aria-hidden="true" />
         <p className="mt-2 line-clamp-2 text-xs font-semibold text-slate-200">
           {title}
         </p>
@@ -73,7 +73,7 @@ function CourseThumbnail({
 
 export function BelajarCatalogPage() {
   usePageSeo({
-    title: "Belajar Mandiri | Kelas Video LMS ARIDEV STUDIO CREATIVE",
+    title: "Belajar Mandiri | Kelas Video LMS Tekunara",
     description:
       "Katalog kelas video belajar mandiri seperti Vibe Coding, Full-Stack Web, UI/UX Figma, dan Digital Marketing. Lengkap dengan modul video, source code, catatan belajar, diskusi mentor, dan sertifikat.",
     canonicalPath: "/belajar",
@@ -156,8 +156,8 @@ export function BelajarCatalogPage() {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="grid items-stretch gap-8 lg:grid-cols-12">
             <div className="flex flex-col justify-center lg:col-span-6">
-              <p className="text-xs font-medium text-emerald-300">
-                Kelas Video Mandiri · ARIDEV LMS
+              <p className="text-xs font-medium text-brand-400">
+                Kelas Video Mandiri · Tekunara LMS
               </p>
               <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
                 Pelajari Skill Digital Lewat Video &amp; Proyek Nyata
@@ -173,7 +173,7 @@ export function BelajarCatalogPage() {
                 {featured && (
                   <Link
                     to={`/belajar/${featured.slug}/play`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-brand-950 transition-colors hover:bg-emerald-400"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#19C3F0] px-5 py-3 text-sm font-semibold text-[#111426] transition-colors hover:bg-[#3cd0f5]"
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
                     <span>Mulai Belajar Vibe Coding</span>
@@ -214,7 +214,7 @@ export function BelajarCatalogPage() {
                     className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
                   />
                   <div className="absolute inset-x-0 bottom-0 p-6">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-brand-400">
                       <span>{featured.price <= 0 ? "Akses Gratis" : formatRupiah(featured.price)}</span>
                       <span aria-hidden="true">·</span>
                       <span>{featured.lessonCount} Video</span>
@@ -236,7 +236,7 @@ export function BelajarCatalogPage() {
                     <h2 className="mt-1.5 text-xl font-bold tracking-tight text-white">
                       {featured.title}
                     </h2>
-                    <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 group-hover:text-emerald-300">
+                    <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white/90 group-hover:text-brand-400">
                       <span>Lihat Kurikulum &amp; Preview</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>

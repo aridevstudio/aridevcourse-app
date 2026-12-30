@@ -44,7 +44,7 @@ export function ArtworkThumbnail({
     accent === "sky"
       ? "bg-brand-950 text-brand-400 border-brand-500/20"
       : accent === "indigo"
-      ? "bg-slate-900 text-emerald-400 border-emerald-500/20"
+      ? "bg-slate-900 text-brand-400 border-brand-400/20"
       : accent === "navy"
       ? "bg-brand-950 text-brand-300 border-brand-400/20"
       : "bg-brand-950 text-brand-400 border-brand-500/20";
@@ -138,7 +138,7 @@ export function ArtworkThumbnail({
             <p className="line-clamp-2 text-lg font-semibold leading-snug text-white">
               {title}
             </p>
-            <p className="text-xs text-slate-400">ARIDEV STUDIO CREATIVE</p>
+            <p className="text-xs text-slate-300">Tekunara</p>
           </div>
         </div>
       )}

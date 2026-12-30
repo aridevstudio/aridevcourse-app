@@ -13,11 +13,11 @@ interface SettingsManagerProps {
 }
 
 const DEFAULT_FORM: SiteSettingsRecord = {
-  brandName: "ARIDEV STUDIO CREATIVE",
-  legalName: "PT ARIDEV STUDIO CREATIVE",
+  brandName: "Tekunara",
+  legalName: "Tekunara",
   foundedYear: 2021,
   websiteUrl: "https://course.aridevstudio.com",
-  tagline: "",
+  tagline: "Tekun berlatih, tumbuh berkarya.",
   regionFocus: "",
   whatsappNumber: "",
   whatsappDisplay: "",
@@ -39,7 +39,19 @@ export function SettingsManager({ token, onDataChange }: SettingsManagerProps) {
 
   useEffect(() => {
     fetchAdminSettings(token)
-      .then((res) => setForm({ ...DEFAULT_FORM, ...res.settings }))
+      .then((res) => {
+        const loaded = { ...DEFAULT_FORM, ...res.settings };
+        if (/^(PT\s+)?ARIDEV\s+STUDIO(\s+CREATIVE)?$/i.test(loaded.brandName.trim())) {
+          loaded.brandName = "Tekunara";
+        }
+        if (/^(PT\s+)?ARIDEV\s+STUDIO(\s+CREATIVE)?$/i.test(loaded.legalName.trim())) {
+          loaded.legalName = "Tekunara";
+        }
+        if (loaded.tagline.trim() === "Belajar Hari Ini, Bangun Masa Depan Digital.") {
+          loaded.tagline = "Tekun berlatih, tumbuh berkarya.";
+        }
+        setForm(loaded);
+      })
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Gagal memuat pengaturan.")
       )

@@ -51,7 +51,7 @@ export function ProtectedVideoPlayer({
   const watermarkLabel =
     watermarkEmail || watermarkName
       ? `${watermarkName ? `${watermarkName} · ` : ""}${watermarkEmail ?? ""}`
-      : "ARIDEV LMS · Konten Privat";
+      : "Tekunara LMS · Konten Privat";
 
   return (
     <div
@@ -141,7 +141,7 @@ export function ProtectedVideoPlayer({
         {shieldNotice && (
           <div
             role="status"
-            className="pointer-events-none absolute top-3 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-lg bg-slate-950/95 px-3 py-1.5 text-center text-[11px] font-medium text-emerald-200 shadow-lg sm:top-4 sm:px-3.5 sm:py-2 sm:text-xs"
+            className="pointer-events-none absolute top-3 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-lg bg-slate-950/95 px-3 py-1.5 text-center text-[11px] font-medium text-brand-400 shadow-lg sm:top-4 sm:px-3.5 sm:py-2 sm:text-xs"
           >
             {shieldNotice}
           </div>
@@ -151,7 +151,7 @@ export function ProtectedVideoPlayer({
       {/* Subtle protection bar beneath video */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-slate-950 px-3 py-2 text-[10px] text-slate-400 sm:flex-nowrap sm:px-4 sm:py-1.5 sm:text-[11px]">
         <span className="inline-flex min-w-0 items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-400" aria-hidden="true" />
           <span className="truncate">
             Video privat akun{" "}
             <strong className="font-medium text-slate-200">

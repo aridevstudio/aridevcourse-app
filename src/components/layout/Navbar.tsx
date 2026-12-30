@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useSiteData } from "../../context/SiteDataContext";
 import { PRIMARY_NAV_LINKS } from "../../lib/constants";
 import { Container } from "../shared/Container";
+import { TekunaraLogo } from "../shared/TekunaraLogo";
 import { MobileMenu } from "./MobileMenu";
 
 export function Navbar() {
@@ -52,11 +53,7 @@ export function Navbar() {
               aria-label={`Beranda ${settings.brandName}`}
               className="flex shrink-0 items-center py-1"
             >
-              <img
-                src="/assets/aistudio/Aridev_Course_Education_Logo_f51771a0.png"
-                alt="ARIDEV COURSE – Edukasi Digital"
-                className="h-9 w-auto object-contain mix-blend-multiply sm:h-10"
-              />
+              <TekunaraLogo variant="light" size="sm" />
             </Link>
 
             {/* Zone 2: Clean single-line text navigation links */}

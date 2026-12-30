@@ -11,7 +11,7 @@ export function ArticlesPage() {
   usePageSeo({
     title: "Artikel & Panduan Belajar Digital",
     description:
-      "Kumpulan artikel edukasi pemrograman, strategi belajar web development, pengembangan soft skills, dan literasi digital dari ARIDEV STUDIO CREATIVE.",
+      "Kumpulan artikel edukasi pemrograman, strategi belajar web development, pengembangan soft skills, dan literasi digital dari Tekunara.",
     canonicalPath: "/artikel",
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },

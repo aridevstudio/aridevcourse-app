@@ -64,7 +64,7 @@ export function Testimonials() {
                 Belum Ada Testimoni Terverifikasi yang Dipublikasikan
               </p>
               <p className="text-sm leading-relaxed text-slate-600">
-                ARIDEV STUDIO CREATIVE tidak mempublikasikan ulasan fiktif.
+                Tekunara tidak mempublikasikan ulasan fiktif.
                 Umpan balik resmi dari alumni dan mitra pelatihan akan ditampilkan
                 di sini setelah dikonfirmasi oleh pemilik program.
               </p>

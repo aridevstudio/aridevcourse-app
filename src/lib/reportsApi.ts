@@ -722,7 +722,7 @@ export async function exportAdminReportToExcel(
   // 1. Ringkasan
   if (scope === "all") {
     const summaryRows: (string | number)[][] = [
-      ["LAPORAN LENGKAP & KEUANGAN - PT ARIDEV STUDIO CREATIVE", ""],
+      ["LAPORAN LENGKAP & KEUANGAN - TEKUNARA", ""],
       ["Periode Laporan", periodLabel],
       ["Waktu Cetak", generatedLabel],
       ["Sumber Data", "Firebase Firestore"],
@@ -1050,7 +1050,7 @@ export async function exportAdminReportToExcel(
       : scope === "lms"
       ? "siswa-progres"
       : "kotak-masuk";
-  const fileName = `aridev-laporan-${scopeTag}-${dateTag}.xlsx`;
+  const fileName = `tekunara-laporan-${scopeTag}-${dateTag}.xlsx`;
   downloadXlsxWorkbook(sheets, fileName);
   return fileName;
 }

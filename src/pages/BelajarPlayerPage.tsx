@@ -195,8 +195,8 @@ export function BelajarPlayerPage() {
   usePageSeo({
     title: activeEntry && course
       ? `${activeEntry.lesson.title} — ${course.title}`
-      : "Ruang Belajar Video | ARIDEV LMS",
-    description: "Pemutar video dan kurikulum kelas mandiri ARIDEV STUDIO CREATIVE.",
+      : "Ruang Belajar Video | Tekunara LMS",
+    description: "Pemutar video dan kurikulum kelas mandiri Tekunara.",
     canonicalPath: `/belajar/${slug}/play`,
     noIndex: true,
   });
@@ -433,7 +433,7 @@ export function BelajarPlayerPage() {
               {!lesson.isUnlocked ? (
                 <div className="flex min-h-[270px] w-full flex-col items-center justify-center px-5 py-10 text-center text-white sm:min-h-[340px] sm:px-8 lg:aspect-video lg:py-8">
                   <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 sm:h-12 sm:w-12">
-                    <Lock className="h-5 w-5 text-emerald-300 sm:h-6 sm:w-6" aria-hidden="true" />
+                    <Lock className="h-5 w-5 text-brand-400 sm:h-6 sm:w-6" aria-hidden="true" />
                   </div>
                   <h2 className="mt-3.5 text-lg font-bold sm:mt-4 sm:text-xl">
                     Materi Ini Masih Terkunci
@@ -449,13 +449,13 @@ export function BelajarPlayerPage() {
                     {course.enrollment?.accessStatus === "menunggu_konfirmasi" ? (
                       <a
                         href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
-                          `Halo Admin ARIDEV, mohon aktivasi akses kelas video *${course.title}* atas nama ${
+                          `Halo Admin Tekunara, mohon aktivasi akses kelas video *${course.title}* atas nama ${
                             student?.fullName ?? "-"
                           } (${student?.email ?? "-"}).`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-semibold text-brand-950 hover:bg-emerald-400"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#19C3F0] px-5 py-2.5 text-xs font-semibold text-[#111426] hover:bg-[#3cd0f5]"
                       >
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
                         <span>Konfirmasi via WhatsApp</span>
@@ -465,7 +465,7 @@ export function BelajarPlayerPage() {
                         type="button"
                         disabled={enrolling}
                         onClick={() => void handleEnrollFromPlayer()}
-                        className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-semibold text-brand-950 hover:bg-emerald-400 disabled:opacity-60"
+                        className="rounded-xl bg-[#19C3F0] px-5 py-2.5 text-xs font-semibold text-[#111426] hover:bg-[#3cd0f5] disabled:opacity-60"
                       >
                         {enrolling
                           ? "Memproses..."
@@ -497,7 +497,7 @@ export function BelajarPlayerPage() {
                     className="absolute inset-0 h-full w-full object-cover opacity-35"
                   />
                   <div className="relative z-10 flex w-full flex-col items-center justify-center bg-gradient-to-t from-brand-950/95 via-brand-950/65 to-brand-950/45 px-5 py-8 text-center text-white sm:px-8">
-                    <p className="text-xs font-medium text-emerald-300">
+                    <p className="text-xs font-medium text-brand-400">
                       {activeEntry.chapterTitle} · {lesson.durationLabel}
                     </p>
                     <h2 className="mt-2 max-w-2xl text-lg font-bold sm:text-2xl">
@@ -1118,7 +1118,7 @@ export function BelajarPlayerPage() {
                 <button
                   type="button"
                   onClick={() => setShowCertModal(true)}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-4 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-brand-900"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-4 py-2.5 text-xs font-semibold text-brand-400 hover:bg-brand-900"
                 >
                   <Award className="h-4 w-4" aria-hidden="true" />
                   <span>Lihat Sertifikat Kelulusan</span>

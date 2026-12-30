@@ -9,7 +9,7 @@ export function GalleryPage() {
   usePageSeo({
     title: "Portofolio Kegiatan, Galeri Dokumentasi & Mentor Bersertifikasi",
     description:
-      "Portofolio kegiatan Seminar Nasional Hybrid UI/UX Desain, dokumentasi kelas tatap muka, workshop teknologi, serta profil mentor ARIDEV STUDIO CREATIVE.",
+      "Portofolio kegiatan Seminar Nasional Hybrid UI/UX Desain, dokumentasi kelas tatap muka, workshop teknologi, serta profil mentor Tekunara.",
     canonicalPath: "/galeri",
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },
@@ -37,7 +37,7 @@ export function GalleryPage() {
               </h1>
               <p className="text-base leading-relaxed text-slate-600">
                 Dokumentasi kolaborasi Seminar Nasional UI/UX Desain, aktivitas
-                kelas reguler, serta profil mentor praktisi ARIDEV STUDIO
+                kelas reguler, serta profil mentor praktisi Tekunara
                 CREATIVE.
               </p>
             </div>

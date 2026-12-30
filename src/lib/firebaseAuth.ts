@@ -31,7 +31,7 @@ export async function signInWithGooglePopup(): Promise<GoogleAuthResult> {
   return {
     uid: user.uid,
     email: (user.email ?? "").trim().toLowerCase(),
-    displayName: (user.displayName ?? "").trim() || "Siswa ARIDEV",
+    displayName: (user.displayName ?? "").trim() || "Siswa Tekunara",
     photoURL: user.photoURL ?? "",
     emailVerified: Boolean(user.emailVerified),
     accessToken: credential?.accessToken ?? user.uid,

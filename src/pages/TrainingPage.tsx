@@ -56,7 +56,7 @@ export function TrainingPage() {
               Program Pelatihan Kustomisasi untuk Organisasi & Lembaga Pendidikan
             </h1>
             <p className="text-base leading-relaxed text-slate-600">
-              ARIDEV STUDIO CREATIVE bermitra dengan sekolah, perguruan tinggi,
+              Tekunara bermitra dengan sekolah, perguruan tinggi,
               instansi pemerintah, perusahaan, UMKM, dan komunitas profesional
               dalam menyelenggarakan workshop, bootcamp intensif, serta
               pelatihan in-house secara offline maupun online.

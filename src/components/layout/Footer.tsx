@@ -3,6 +3,7 @@ import { useSiteData } from "../../context/SiteDataContext";
 import { PRIMARY_NAV_LINKS } from "../../lib/constants";
 import { isSafeHttpUrl } from "../../lib/urlSafety";
 import { Container } from "../shared/Container";
+import { TekunaraLogo } from "../shared/TekunaraLogo";
 
 export function Footer() {
   const { settings } = useSiteData();
@@ -17,13 +18,9 @@ export function Footer() {
             <Link
               to="/"
               aria-label={`Beranda ${settings.brandName}`}
-              className="inline-flex rounded-xl bg-white px-3.5 py-2 transition-opacity hover:opacity-95"
+              className="inline-flex transition-opacity hover:opacity-90"
             >
-              <img
-                src="/assets/aistudio/Aridev_Course_Education_Logo_f51771a0.png"
-                alt="ARIDEV COURSE – Edukasi Digital"
-                className="h-9 w-auto object-contain"
-              />
+              <TekunaraLogo variant="dark" showTagline size="md" />
             </Link>
             <p className="max-w-sm text-sm leading-relaxed text-slate-400">
               Lembaga pendidikan digital dan pengembangan keterampilan

@@ -347,7 +347,7 @@ export function GallerySection({
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-xs">
                       <span className="text-slate-500">
-                        {item.location || "ARIDEV STUDIO CREATIVE"}
+                        {item.location || "Tekunara"}
                       </span>
                       {item.eventSlug ? (
                         <Link
@@ -396,7 +396,7 @@ export function GallerySection({
         <SectionHeading
           kicker="Portofolio & Galeri Kegiatan"
           title="Dokumentasi Seminar Nasional, Webinar, dan Workshop"
-          description="Rekam jejak nyata kolaborasi edukasi digital ARIDEV STUDIO CREATIVE bersama komunitas teknologi, kampus, dan mitra industri."
+          description="Rekam jejak nyata kolaborasi edukasi digital Tekunara bersama komunitas teknologi, kampus, dan mitra industri."
           action={
             showAllLink ? (
               <Link

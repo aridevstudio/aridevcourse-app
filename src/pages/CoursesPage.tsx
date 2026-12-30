@@ -48,14 +48,14 @@ export function CoursesPage() {
       return {
         title: "Kursus Online Interaktif",
         description:
-          "Daftar kursus coding, UI/UX, digital marketing, dan soft skills online interaktif bersama mentor PT ARIDEV STUDIO CREATIVE dari seluruh Indonesia.",
+          "Daftar kursus coding, UI/UX, digital marketing, dan soft skills online interaktif bersama mentor Tekunara dari seluruh Indonesia.",
       };
     }
     if (formatFilter === "offline") {
       return {
         title: "Kursus Offline Sukabumi",
         description:
-          "Kelas tatap muka kursus coding, desain UI/UX, dan keterampilan digital di Sukabumi bersama mentor praktisi PT ARIDEV STUDIO CREATIVE.",
+          "Kelas tatap muka kursus coding, desain UI/UX, dan keterampilan digital di Sukabumi bersama mentor praktisi Tekunara.",
       };
     }
     return {

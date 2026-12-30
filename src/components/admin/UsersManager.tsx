@@ -423,7 +423,7 @@ export function UsersManager({
                             className="h-9 w-9 shrink-0 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-950 text-[11px] font-bold text-emerald-300">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-950 text-[11px] font-bold text-brand-400">
                             {getInitials(u.fullName)}
                           </div>
                         )}
@@ -733,7 +733,7 @@ export function UsersManager({
                         className="h-12 w-12 rounded-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-950 text-sm font-bold text-emerald-300">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-950 text-sm font-bold text-brand-400">
                         {getInitials(detailData.user.fullName)}
                       </div>
                     )}

@@ -63,7 +63,7 @@ export function usePageSeo(config: SeoConfig): void {
       upsertMetaTag("name", "robots", "index, follow");
     }
 
-    const scriptId = "aridev-structured-data";
+    const scriptId = "tekunara-structured-data";
     const existingScript = document.getElementById(scriptId);
     if (existingScript) {
       existingScript.remove();
@@ -85,7 +85,7 @@ export function usePageSeo(config: SeoConfig): void {
       description:
         "Lembaga pendidikan digital dan pelatihan keterampilan profesional untuk individu, mahasiswa, perusahaan, dan instansi di Sukabumi dan seluruh Indonesia.",
       url: baseUrl,
-      logo: `${baseUrl}/assets/aistudio/Aridev_Course_Education_Logo_f51771a0.png`,
+      logo: `${baseUrl}/tekunara-icon.svg`,
       ...(SITE_CONFIG.whatsappNumber
         ? { telephone: `+${SITE_CONFIG.whatsappNumber}` }
         : {}),

@@ -56,7 +56,7 @@ export function BelajarAuthProvider({ children }: { children: ReactNode }) {
         const res = await syncGoogleStudentToFirestore({
           uid: user.uid,
           email: user.email,
-          displayName: user.displayName || "Siswa ARIDEV",
+          displayName: user.displayName || "Siswa Tekunara",
           photoURL: user.photoURL || "",
         });
         if (!active) return;

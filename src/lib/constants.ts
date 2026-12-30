@@ -20,11 +20,11 @@ export interface SiteConfiguration {
 }
 
 export const SITE_CONFIG: SiteConfiguration = {
-  brandName: "ARIDEV STUDIO CREATIVE",
-  legalName: "PT ARIDEV STUDIO CREATIVE",
+  brandName: "Tekunara",
+  legalName: "Tekunara",
   foundedYear: 2021,
   websiteUrl: "https://course.aridevstudio.com",
-  tagline: "Belajar Hari Ini, Bangun Masa Depan Digital.",
+  tagline: "Tekun berlatih, tumbuh berkarya.",
   regionFocus: "Sukabumi, Jawa Barat & Online Seluruh Indonesia",
   whatsappNumber: "6282321632097",
   whatsappDisplay: "+62 823-2163-2097",

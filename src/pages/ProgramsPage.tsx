@@ -23,7 +23,7 @@ export function ProgramsPage() {
   usePageSeo({
     title: "Daftar Program Kursus & Pelatihan",
     description:
-      "Jelajahi katalog lengkap kursus coding, Web Development, Python, UI/UX Design, Digital Marketing, dan Soft Skills di ARIDEV STUDIO CREATIVE.",
+      "Jelajahi katalog lengkap kursus coding, Web Development, Python, UI/UX Design, Digital Marketing, dan Soft Skills di Tekunara.",
     canonicalPath: "/program",
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },

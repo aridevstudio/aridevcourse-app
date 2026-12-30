@@ -15,7 +15,7 @@ export function EventsPage() {
   usePageSeo({
     title: "Daftar Event, Seminar & Workshop Teknologi",
     description:
-      "Jadwal seminar teknologi, webinar edukasi digital, workshop coding, dan bootcamp dari ARIDEV STUDIO CREATIVE di Sukabumi dan online.",
+      "Jadwal seminar teknologi, webinar edukasi digital, workshop coding, dan bootcamp dari Tekunara di Sukabumi dan online.",
     canonicalPath: "/event",
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },
@@ -51,7 +51,7 @@ export function EventsPage() {
             </h1>
             <p className="text-base leading-relaxed text-slate-600">
               Temukan jadwal kegiatan mendatang maupun arsip kegiatan yang
-              telah terselenggara bersama ARIDEV STUDIO CREATIVE.
+              telah terselenggara bersama Tekunara.
             </p>
           </div>
         </Container>

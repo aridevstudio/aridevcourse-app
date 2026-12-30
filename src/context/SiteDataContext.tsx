@@ -99,9 +99,28 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       if (Array.isArray(data.mentors)) setMentors(data.mentors);
       if (Array.isArray(data.faqs)) setFaqs(data.faqs);
       if (data.settings && typeof data.settings === "object") {
+        const incoming = { ...data.settings };
+        if (
+          incoming.brandName &&
+          /^(PT\s+)?ARIDEV\s+STUDIO(\s+CREATIVE)?$/i.test(incoming.brandName.trim())
+        ) {
+          incoming.brandName = SITE_CONFIG.brandName;
+        }
+        if (
+          incoming.legalName &&
+          /^(PT\s+)?ARIDEV\s+STUDIO(\s+CREATIVE)?$/i.test(incoming.legalName.trim())
+        ) {
+          incoming.legalName = SITE_CONFIG.legalName;
+        }
+        if (
+          incoming.tagline &&
+          incoming.tagline.trim() === "Belajar Hari Ini, Bangun Masa Depan Digital."
+        ) {
+          incoming.tagline = SITE_CONFIG.tagline;
+        }
         setSettings((prev) => ({
           ...prev,
-          ...data.settings,
+          ...incoming,
         }));
       }
     } catch {

@@ -201,7 +201,7 @@ export function CoursesManager({ token, onDataChange }: CoursesManagerProps) {
         isFeatured: form.isFeatured,
         isPublished: form.isPublished,
         seo: {
-          title: `${form.title} | ARIDEV STUDIO`,
+          title: `${form.title} | Tekunara`,
           description: form.description,
         },
       };
