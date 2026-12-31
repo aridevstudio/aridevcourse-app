@@ -7,6 +7,7 @@ export interface SeoConfig {
   description: string;
   canonicalPath: string;
   ogType?: "website" | "article";
+  imageUrl?: string;
   noIndex?: boolean;
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
 }
@@ -47,14 +48,27 @@ export function usePageSeo(config: SeoConfig): void {
 
     const baseUrl = SITE_CONFIG.websiteUrl.replace(/\/$/, "");
     const canonicalUrl = `${baseUrl}${config.canonicalPath}`;
+    const defaultOgImage = `${baseUrl}/tekunara-og.png`;
+    const socialImage =
+      config.imageUrl && isSafeHttpUrl(config.imageUrl)
+        ? config.imageUrl
+        : defaultOgImage;
 
     upsertMetaTag("name", "description", config.description);
     upsertMetaTag("property", "og:title", fullTitle);
     upsertMetaTag("property", "og:description", config.description);
     upsertMetaTag("property", "og:type", config.ogType ?? "website");
     upsertMetaTag("property", "og:url", canonicalUrl);
+    upsertMetaTag("property", "og:site_name", SITE_CONFIG.brandName);
+    upsertMetaTag("property", "og:image", socialImage);
+    upsertMetaTag("property", "og:image:secure_url", socialImage);
+    upsertMetaTag("property", "og:image:alt", fullTitle);
+    upsertMetaTag("name", "twitter:card", "summary_large_image");
+    upsertMetaTag("name", "twitter:url", canonicalUrl);
     upsertMetaTag("name", "twitter:title", fullTitle);
     upsertMetaTag("name", "twitter:description", config.description);
+    upsertMetaTag("name", "twitter:image", socialImage);
+    upsertMetaTag("name", "twitter:image:alt", fullTitle);
     upsertCanonical(canonicalUrl);
 
     if (config.noIndex) {
@@ -85,7 +99,8 @@ export function usePageSeo(config: SeoConfig): void {
       description:
         "Lembaga pendidikan digital dan pelatihan keterampilan profesional untuk individu, mahasiswa, perusahaan, dan instansi di Sukabumi dan seluruh Indonesia.",
       url: baseUrl,
-      logo: `${baseUrl}/tekunara-icon.svg`,
+      logo: `${baseUrl}/tekunara-icon.png`,
+      image: defaultOgImage,
       ...(SITE_CONFIG.whatsappNumber
         ? { telephone: `+${SITE_CONFIG.whatsappNumber}` }
         : {}),
@@ -129,6 +144,7 @@ export function usePageSeo(config: SeoConfig): void {
     config.description,
     config.canonicalPath,
     config.ogType,
+    config.imageUrl,
     config.noIndex,
     config.structuredData,
   ]);

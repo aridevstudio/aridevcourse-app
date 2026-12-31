@@ -23,7 +23,7 @@ export const SITE_CONFIG: SiteConfiguration = {
   brandName: "Tekunara",
   legalName: "Tekunara",
   foundedYear: 2021,
-  websiteUrl: "https://course.aridevstudio.com",
+  websiteUrl: "https://www.tekunara.web.id",
   tagline: "Tekun berlatih, tumbuh berkarya.",
   regionFocus: "Sukabumi, Jawa Barat & Online Seluruh Indonesia",
   whatsappNumber: "6282321632097",

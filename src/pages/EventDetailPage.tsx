@@ -30,6 +30,7 @@ import {
   EventTicketSidebarSkeleton,
   PublicDetailSkeleton,
 } from "../components/shared/Skeleton";
+import { SocialShareBar } from "../components/shared/SocialShareBar";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import { isSafeHttpUrl } from "../lib/urlSafety";
@@ -193,6 +194,7 @@ export function EventDetailPage() {
       ? event.seo.description
       : "Kegiatan atau acara yang Anda cari tidak tersedia.",
     canonicalPath: event ? `/event/${event.slug}` : `/event/${slug}`,
+    imageUrl: event?.poster || undefined,
     noIndex: !event,
     structuredData,
   });
@@ -838,6 +840,16 @@ export function EventDetailPage() {
                     </div>
                   );
                 })()}
+
+                <div className="border-t border-slate-100 pt-4">
+                  <SocialShareBar
+                    label="Bagikan Event Ini"
+                    title={event.title}
+                    description={event.description}
+                    path={`/event/${event.slug}`}
+                    compact
+                  />
+                </div>
               </div>
             </aside>
           </div>

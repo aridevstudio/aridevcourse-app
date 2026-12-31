@@ -118,6 +118,12 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
         ) {
           incoming.tagline = SITE_CONFIG.tagline;
         }
+        if (
+          incoming.websiteUrl &&
+          /^https?:\/\/(course\.)?aridevstudio\.com\/?$/i.test(incoming.websiteUrl.trim())
+        ) {
+          incoming.websiteUrl = SITE_CONFIG.websiteUrl;
+        }
         setSettings((prev) => ({
           ...prev,
           ...incoming,

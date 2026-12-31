@@ -16,7 +16,7 @@ const DEFAULT_FORM: SiteSettingsRecord = {
   brandName: "Tekunara",
   legalName: "Tekunara",
   foundedYear: 2021,
-  websiteUrl: "https://course.aridevstudio.com",
+  websiteUrl: "https://www.tekunara.web.id",
   tagline: "Tekun berlatih, tumbuh berkarya.",
   regionFocus: "",
   whatsappNumber: "",
@@ -49,6 +49,9 @@ export function SettingsManager({ token, onDataChange }: SettingsManagerProps) {
         }
         if (loaded.tagline.trim() === "Belajar Hari Ini, Bangun Masa Depan Digital.") {
           loaded.tagline = "Tekun berlatih, tumbuh berkarya.";
+        }
+        if (/^https?:\/\/(course\.)?aridevstudio\.com\/?$/i.test(loaded.websiteUrl.trim())) {
+          loaded.websiteUrl = "https://www.tekunara.web.id";
         }
         setForm(loaded);
       })

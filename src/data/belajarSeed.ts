@@ -91,7 +91,7 @@ export const SEED_BELAJAR_COURSES: SeedBelajarCourse[] = [
             durationSeconds: 680,
             isFreePreview: true,
             resources: [
-              { title: "Artikel Panduan Tekunara", url: "https://course.aridevstudio.com/artikel" },
+              { title: "Artikel Panduan Tekunara", url: "https://www.tekunara.web.id/artikel" },
             ],
           },
           {

@@ -20,6 +20,7 @@ import {
   StarRatingDisplay,
 } from "../components/belajar/CourseReviewModal";
 import { BelajarDetailSkeleton } from "../components/shared/Skeleton";
+import { SocialShareBar } from "../components/shared/SocialShareBar";
 import { useBelajarAuth } from "../context/BelajarAuthContext";
 import { useSiteData } from "../context/SiteDataContext";
 import {
@@ -64,6 +65,7 @@ export function BelajarDetailPage() {
       course?.description ||
       "Detail kurikulum video, materi preview, tools, dan sertifikat kelas online mandiri Tekunara.",
     canonicalPath: `/belajar/${slug}`,
+    imageUrl: course?.thumbnail || undefined,
     structuredData: buildBreadcrumbSchema([
       { name: "Beranda", path: "/" },
       { name: "Belajar", path: "/belajar" },
@@ -716,6 +718,16 @@ export function BelajarDetailPage() {
                 <li>• Lampiran source code / checklist materi</li>
                 <li>• Sertifikat kelulusan otomatis saat 100%</li>
               </ul>
+
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <SocialShareBar
+                  label="Bagikan Kelas Ini"
+                  title={course.title}
+                  description={course.subtitle || course.description}
+                  path={`/belajar/${course.slug}`}
+                  compact
+                />
+              </div>
             </div>
 
             {showAuthModal && !student && (

@@ -20,6 +20,7 @@ import { ArtworkThumbnail } from "../components/shared/ArtworkThumbnail";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
 import { PublicDetailSkeleton } from "../components/shared/Skeleton";
+import { SocialShareBar } from "../components/shared/SocialShareBar";
 import { useSiteData } from "../context/SiteDataContext";
 import { buildBreadcrumbSchema, usePageSeo } from "../lib/seo";
 import { isSafeHttpUrl } from "../lib/urlSafety";
@@ -149,6 +150,7 @@ export function CourseDetailPage() {
     canonicalPath: course
       ? `${isKursusRoute ? "/kursus" : "/program"}/${course.slug}`
       : location.pathname,
+    imageUrl: course?.thumbnail || undefined,
     noIndex: !course,
     structuredData,
   });
@@ -819,6 +821,16 @@ export function CourseDetailPage() {
                   >
                     Konsultasi via Formulir
                   </Link>
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <SocialShareBar
+                    label="Bagikan Program Ini"
+                    title={course.title}
+                    description={course.description}
+                    path={`${isKursusRoute ? "/kursus" : "/program"}/${course.slug}`}
+                    compact
+                  />
                 </div>
               </div>
             </aside>

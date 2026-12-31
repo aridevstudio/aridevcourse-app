@@ -3,6 +3,7 @@ import { useSiteData } from "../../context/SiteDataContext";
 import { PRIMARY_NAV_LINKS } from "../../lib/constants";
 import { isSafeHttpUrl } from "../../lib/urlSafety";
 import { Container } from "../shared/Container";
+import { SocialShareBar } from "../shared/SocialShareBar";
 import { TekunaraLogo } from "../shared/TekunaraLogo";
 
 export function Footer() {
@@ -30,6 +31,15 @@ export function Footer() {
             <p className="text-sm font-medium text-brand-400">
               “{settings.tagline}”
             </p>
+            <SocialShareBar
+              label="Bagikan Tekunara"
+              title="Tekunara – Kursus & Pelatihan Digital"
+              description={settings.tagline}
+              path="/"
+              variant="dark"
+              compact
+              className="pt-2"
+            />
           </div>
 
           {/* Quick Navigation */}

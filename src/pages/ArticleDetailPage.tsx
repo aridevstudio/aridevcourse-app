@@ -5,6 +5,7 @@ import { ArticleCard } from "../components/article/ArticleCard";
 import { ArtworkThumbnail } from "../components/shared/ArtworkThumbnail";
 import { Breadcrumb } from "../components/shared/Breadcrumb";
 import { Container } from "../components/shared/Container";
+import { SocialShareBar } from "../components/shared/SocialShareBar";
 import {
   getPublishedArticleBySlug,
   PUBLISHED_ARTICLES,
@@ -53,6 +54,7 @@ export function ArticleDetailPage() {
       : "Artikel yang Anda cari tidak tersedia.",
     canonicalPath: article ? `/artikel/${article.slug}` : `/artikel/${slug}`,
     ogType: "article",
+    imageUrl: article?.coverImage || undefined,
     noIndex: !article,
     structuredData,
   });
@@ -141,10 +143,17 @@ export function ArticleDetailPage() {
               ))}
             </div>
 
-            <div className="mt-10 border-t border-slate-200 pt-6">
+            <div className="mt-10 flex flex-col gap-6 border-t border-slate-200 pt-6 sm:flex-row sm:items-end sm:justify-between">
+              <SocialShareBar
+                label="Bagikan Artikel"
+                title={article.title}
+                description={article.seo.description}
+                path={`/artikel/${article.slug}`}
+                compact
+              />
               <Link
                 to="/artikel"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline"
+                className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-brand-700 hover:underline"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Kembali ke Daftar Artikel</span>

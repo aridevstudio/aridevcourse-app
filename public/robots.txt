@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://course.aridevstudio.com/sitemap.xml
+Sitemap: https://www.tekunara.web.id/sitemap.xml
