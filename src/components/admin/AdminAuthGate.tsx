@@ -5,7 +5,7 @@ import {
   signInAdminWithGoogle,
   subscribeFirebaseAuth,
 } from "../../lib/firebaseAuth";
-import { ADMIN_EMAIL, isCurrentUserAdmin } from "../../lib/firebaseDb";
+import { isCurrentUserAdmin } from "../../lib/firebaseDb";
 import { AdminAuthCheckingSkeleton } from "../shared/Skeleton";
 import { TekunaraMark } from "../shared/TekunaraLogo";
 
@@ -98,9 +98,8 @@ export function AdminAuthGate({ onAuthenticated }: AdminAuthGateProps) {
             <div className="mt-6 space-y-4">
               <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs leading-relaxed text-emerald-900">
                 Database kini menggunakan <strong>Firebase Firestore</strong>.
-                Masuk menggunakan akun Google admin yang diotorisasi (
-                <span className="font-mono font-semibold">{ADMIN_EMAIL}</span>)
-                untuk mengelola program, dokumentasi, LMS, pembayaran, dan user.
+                Masuk menggunakan akun Google admin yang diotorisasi untuk
+                mengelola program, dokumentasi, LMS, pembayaran, dan user.
               </p>
 
               {error && (

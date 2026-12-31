@@ -5,7 +5,7 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { ADMIN_EMAIL, auth, isCurrentUserAdmin } from "./firebaseDb";
+import { auth, isCurrentUserAdmin } from "./firebaseDb";
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.addScope("https://www.googleapis.com/auth/userinfo.email");
@@ -51,7 +51,7 @@ export async function signInAdminWithGoogle(): Promise<{
   if (!allowed) {
     await signOutFirebaseClient();
     throw new Error(
-      `Akun ${res.email || "(tanpa email)"} tidak memiliki hak akses admin. Gunakan akun ${ADMIN_EMAIL} atau akun admin yang terdaftar.`
+      `Akun ${res.email || "(tanpa email)"} tidak memiliki hak akses admin. Gunakan akun Google admin yang terdaftar.`
     );
   }
   return {

@@ -15,6 +15,11 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export const ADMIN_EMAIL = "aridevstudio@gmail.com";
+export const ADMIN_EMAILS = [
+  "aridevstudio@gmail.com",
+  "annisafarikha91@gmail.com",
+  "fitriapriantifauziah@gmail.com",
+] as const;
 
 export enum OperationType {
   CREATE = "create",
@@ -121,7 +126,8 @@ export function slugify(input: string): string {
 export async function isCurrentUserAdmin(): Promise<boolean> {
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return false;
-  if (user.email?.toLowerCase() === ADMIN_EMAIL) return true;
+  const email = user.email?.toLowerCase() ?? "";
+  if ((ADMIN_EMAILS as readonly string[]).includes(email)) return true;
   try {
     const snap = await getDoc(doc(db, "admins", user.uid));
     return snap.exists();
