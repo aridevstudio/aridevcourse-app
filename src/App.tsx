@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Footer } from "./components/layout/Footer";
+import { MobileBottomNav } from "./components/layout/MobileBottomNav";
 import { Navbar } from "./components/layout/Navbar";
+import { OfflineIndicator } from "./components/shared/OfflineIndicator";
+import { PWAInstallButton } from "./components/shared/PWAInstallButton";
 import { BelajarAuthProvider } from "./context/BelajarAuthContext";
 import { SiteDataProvider } from "./context/SiteDataContext";
 import { AboutPage } from "./pages/AboutPage";
@@ -89,7 +92,7 @@ function AppShell() {
   return (
     <>
       <ScrollToTop />
-      <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <div className="flex min-h-screen flex-col bg-slate-50 pb-[calc(4rem+env(safe-area-inset-bottom))] text-slate-900 lg:pb-0">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -132,6 +135,9 @@ function AppShell() {
         </main>
 
         <Footer />
+        <PWAInstallButton variant="banner" />
+        <OfflineIndicator />
+        <MobileBottomNav />
       </div>
     </>
   );

@@ -1250,7 +1250,7 @@ export async function enrollBelajarCourse(
     const courseSnap = await getDoc(doc(db, "belajar_courses", courseId));
     if (!courseSnap.exists()) {
       throw new ApiError(
-        "Kelas belum disinkronkan ke Firestore. Admin perlu menekan tombol Sinkronkan Data Awal di /admin terlebih dahulu.",
+        "Kelas belum tersedia di Firestore atau telah dihapus. Silakan hubungi admin.",
         404
       );
     }

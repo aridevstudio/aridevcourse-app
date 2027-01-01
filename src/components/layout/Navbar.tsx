@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useSiteData } from "../../context/SiteDataContext";
 import { PRIMARY_NAV_LINKS } from "../../lib/constants";
 import { Container } from "../shared/Container";
+import { PWAInstallButton } from "../shared/PWAInstallButton";
 import { TekunaraLogo } from "../shared/TekunaraLogo";
 import { MobileMenu } from "./MobileMenu";
 
@@ -44,7 +45,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <Container>
           <div className="flex h-16 items-center justify-between gap-4 lg:gap-6">
             {/* Zone 1: Brand Logo */}
@@ -174,7 +175,8 @@ export function Navbar() {
             </nav>
 
             {/* Zone 3: Primary CTA + Mobile trigger */}
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+              <PWAInstallButton variant="navbar" className="hidden sm:inline-flex" />
               <Link
                 to="/kontak"
                 className="hidden shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-800 sm:inline-flex xl:px-4 xl:text-sm"

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useSiteData } from "../../context/SiteDataContext";
 import { PRIMARY_NAV_LINKS } from "../../lib/constants";
+import { PWAInstallButton } from "../shared/PWAInstallButton";
 import { TekunaraLogo } from "../shared/TekunaraLogo";
 
 interface MobileMenuProps {
@@ -43,7 +44,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="fixed inset-y-0 right-0 flex w-full max-w-xs flex-col bg-white shadow-xl">
+      <div className="fixed inset-y-0 right-0 flex w-full max-w-xs flex-col bg-white pt-[env(safe-area-inset-top)] shadow-xl">
         <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
           <Link to="/" aria-label={`Beranda ${settings.brandName}`}>
             <TekunaraLogo variant="light" size="sm" />
@@ -130,7 +131,8 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           </ul>
         </nav>
 
-        <div className="border-t border-slate-200 p-5">
+        <div className="space-y-2.5 border-t border-slate-200 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <PWAInstallButton variant="drawer" />
           <Link
             to="/kontak"
             className="flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800"

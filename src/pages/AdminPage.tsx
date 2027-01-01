@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Award,
   BarChart3,
@@ -15,7 +15,6 @@ import {
   LogOut,
   Menu,
   PlayCircle,
-  RefreshCw,
   Settings,
   UserCog,
   Users,
@@ -42,9 +41,7 @@ import {
   downloadAdminBackup,
   fetchAdminOverview,
   formatReadableError,
-  hasSiteProfileInFirestore,
   logoutAdmin,
-  seedAllInitialDataToFirestore,
   type AdminOverviewResponse,
 } from "../lib/api";
 import { signOutFirebaseClient } from "../lib/firebaseAuth";
@@ -100,9 +97,6 @@ export function AdminPage() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
-  const [seedMessage, setSeedMessage] = useState<string | null>(null);
-  const autoSeededRef = useRef(false);
 
   const { refreshSiteData } = useSiteData();
 
@@ -134,57 +128,6 @@ export function AdminPage() {
     broadcastSiteDataUpdated();
   }, [loadOverview, refreshSiteData]);
 
-  const formatSeedSummary = useCallback(
-    (counts: Awaited<ReturnType<typeof seedAllInitialDataToFirestore>>["counts"]) =>
-      `Sinkronisasi selesai: ${counts.courses} program, ${counts.documentation} dokumentasi, ${counts.events} event, ${counts.mentors} mentor, ${counts.faqs} FAQ, pengaturan pembayaran, serta ${counts.belajarCourses} kelas LMS (${counts.belajarChapters} bab, ${counts.belajarLessons} materi) sudah tersedia di Firebase Firestore.`,
-    []
-  );
-
-  // Auto-migrate initial seed data once only when Firestore is completely uninitialized
-  useEffect(() => {
-    if (!token || !overview || overviewError || autoSeededRef.current) return;
-    const isEmpty =
-      overview.stats.courses === 0 &&
-      overview.stats.documentation === 0 &&
-      overview.stats.events === 0 &&
-      overview.stats.mentors === 0 &&
-      overview.stats.faqs === 0;
-    if (!isEmpty) {
-      autoSeededRef.current = true;
-      return;
-    }
-
-    autoSeededRef.current = true;
-    let cancelled = false;
-    void hasSiteProfileInFirestore().then((alreadyInitialized) => {
-      if (cancelled || alreadyInitialized) return;
-      setSeeding(true);
-      setBackupError(null);
-      setSeedMessage("Database Firestore masih kosong. Memindahkan data awal otomatis...");
-
-      void seedAllInitialDataToFirestore()
-        .then((res) => {
-          if (cancelled) return;
-          setSeedMessage(formatSeedSummary(res.counts));
-          handleDataChange();
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          setSeedMessage(null);
-          setBackupError(
-            formatReadableError(err, "Gagal memindahkan data awal ke Firebase Firestore.")
-          );
-        })
-        .finally(() => {
-          if (!cancelled) setSeeding(false);
-        });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [token, overview, overviewError, formatSeedSummary, handleDataChange]);
-
   async function handleLogout() {
     if (token) {
       try {
@@ -194,31 +137,11 @@ export function AdminPage() {
       }
     }
     await signOutFirebaseClient();
-    autoSeededRef.current = false;
     setToken(null);
     setOverview(null);
     setOverviewError(null);
     setBackupError(null);
-    setSeedMessage(null);
     setActiveTab("overview");
-  }
-
-  async function handleSeedFirestore() {
-    if (!token) return;
-    setSeeding(true);
-    setBackupError(null);
-    setSeedMessage(null);
-    try {
-      const res = await seedAllInitialDataToFirestore();
-      setSeedMessage(formatSeedSummary(res.counts));
-      handleDataChange();
-    } catch (err) {
-      setBackupError(
-        formatReadableError(err, "Gagal menyinkronkan data awal ke Firestore.")
-      );
-    } finally {
-      setSeeding(false);
-    }
   }
 
   async function handleBackup() {
@@ -305,18 +228,6 @@ export function AdminPage() {
       </div>
 
       <div className="space-y-2 border-t border-slate-800 p-3">
-        <button
-          type="button"
-          onClick={() => void handleSeedFirestore()}
-          disabled={seeding}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-medium text-brand-400 hover:bg-white/5 hover:text-white disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 shrink-0 ${seeding ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>{seeding ? "Menyinkronkan..." : "Sinkronkan Data Awal"}</span>
-        </button>
 
         <button
           type="button"
@@ -422,11 +333,6 @@ export function AdminPage() {
             {backupError && (
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800">
                 {backupError}
-              </div>
-            )}
-            {seedMessage && (
-              <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
-                {seedMessage}
               </div>
             )}
 

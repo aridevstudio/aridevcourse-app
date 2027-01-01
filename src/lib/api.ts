@@ -12,23 +12,14 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from "firebase/firestore";
-import { COURSES } from "../data/courses";
-import { EVENTS } from "../data/events";
-import { GALLERY_ITEMS, type GalleryItem } from "../data/gallery";
-import { INSTRUCTORS } from "../data/instructors";
-import {
-  DEFAULT_BELAJAR_PAYMENT_INFO,
-  SEED_BELAJAR_COURSES,
-} from "../data/belajarSeed";
+import { type GalleryItem } from "../data/gallery";
 import type { Instructor } from "../types/article";
 import type { Course } from "../types/course";
 import type { EventItem } from "../types/event";
 import { SITE_CONFIG } from "./constants";
 import {
   OperationType,
-  auth,
   compressImageDataUrl,
   db,
   generateSafeId,
@@ -133,62 +124,6 @@ export class ApiError extends Error {
   }
 }
 
-const DEFAULT_FAQS_SEED: Omit<FaqRecord, "createdAt" | "updatedAt">[] = [
-  {
-    id: "faq-pemula",
-    question:
-      "Apakah kursus di Tekunara cocok untuk pemula tanpa latar belakang IT?",
-    answer:
-      "Ya. Sebagian besar program seperti Full-Stack Web Development, Python Programming, UI/UX Design, dan Digital Marketing disusun bertahap dari konsep dasar hingga praktik proyek nyata, sehingga ramah bagi pelajar, mahasiswa non-IT, maupun profesional yang ingin beralih karier.",
-    sortOrder: 1,
-    isPublished: true,
-  },
-  {
-    id: "faq-format-belajar",
-    question:
-      "Apa saja format belajar yang tersedia (online, offline, atau hybrid)?",
-    answer:
-      "Kami menyediakan kelas Online interaktif yang dapat diikuti dari seluruh Indonesia, kelas Offline tatap muka di wilayah Sukabumi dan sekitarnya, serta format Hybrid untuk program atau kegiatan tertentu sesuai kesepakatan jadwal.",
-    sortOrder: 2,
-    isPublished: true,
-  },
-  {
-    id: "faq-lokasi",
-    question:
-      "Di mana lokasi layanan tatap muka dan apakah melayani peserta di luar Sukabumi?",
-    answer:
-      "Tekunara berbasis di Sukabumi, Jawa Barat untuk kegiatan tatap muka, workshop, dan pelatihan instansi lokal. Peserta maupun mitra dari luar kota tetap dapat mengikuti seluruh kelas reguler, private class, dan webinar secara daring.",
-    sortOrder: 3,
-    isPublished: true,
-  },
-  {
-    id: "faq-private-class",
-    question: "Apakah tersedia Private Class 1-on-1 dengan jadwal fleksibel?",
-    answer:
-      "Tersedia. Melalui program Private Class, Anda dapat belajar secara 1-on-1 atau kelompok kecil dengan materi dan kecepatan belajar yang disesuaikan target pribadi, proyek kampus, atau kebutuhan pekerjaan bersama mentor praktisi.",
-    sortOrder: 4,
-    isPublished: true,
-  },
-  {
-    id: "faq-instansi",
-    question:
-      "Bagaimana cara kerja sama pelatihan untuk perusahaan, sekolah, kampus, atau instansi?",
-    answer:
-      "Tim perusahaan, UMKM, sekolah/SMK, universitas, LPK, maupun komunitas dapat mengajukan pelatihan in-house (Corporate Training), workshop, atau seminar kolaborasi. Silabus, durasi, dan studi kasus akan disesuaikan dengan kebutuhan peserta Anda.",
-    sortOrder: 5,
-    isPublished: true,
-  },
-  {
-    id: "faq-pendaftaran-biaya",
-    question:
-      "Bagaimana cara mendaftar atau mengetahui biaya terbaru setiap program?",
-    answer:
-      "Silakan konsultasikan program pilihan Anda melalui halaman Kontak atau langsung menghubungi WhatsApp resmi kami di +62 823-2163-2097. Tim kami akan menginformasikan jadwal terdekat, rincian silabus, dan biaya resmi sesuai format belajar yang dipilih.",
-    sortOrder: 6,
-    isPublished: true,
-  },
-];
-
 function serializeDocWithDates<T>(
   id: string,
   raw: Record<string, unknown>
@@ -199,10 +134,6 @@ function serializeDocWithDates<T>(
     createdAt: toIsoString(raw.createdAt),
     updatedAt: toIsoString(raw.updatedAt),
   } as unknown as T;
-}
-
-function stripUndefinedDeep<T>(value: T): T {
-  return stripUnsafeDeep(value);
 }
 
 function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {
@@ -473,15 +404,6 @@ export async function fetchPublicBootstrap(): Promise<BootstrapResponse> {
   }
 
   return response;
-}
-
-export async function hasSiteProfileInFirestore(): Promise<boolean> {
-  try {
-    const snap = await getDoc(doc(db, "site_settings", "company_profile"));
-    return snap.exists();
-  } catch {
-    return false;
-  }
 }
 
 export async function submitPublicInquiry(payload: {
@@ -871,246 +793,6 @@ export async function updateAdminSettings(
     return { settings: sanitizedSettings };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, "site_settings/company_profile");
-  }
-}
-
-export async function seedAllInitialDataToFirestore(): Promise<{
-  seededCollections: number;
-  counts: {
-    courses: number;
-    documentation: number;
-    events: number;
-    mentors: number;
-    faqs: number;
-    belajarCourses: number;
-    belajarChapters: number;
-    belajarLessons: number;
-  };
-}> {
-  if (!auth.currentUser) {
-    throw new ApiError("Silakan login sebagai admin terlebih dahulu.", 401);
-  }
-
-  async function existingIds(colName: string): Promise<Set<string>> {
-    try {
-      const snap = await getDocs(query(collection(db, colName), limit(500)));
-      return new Set(snap.docs.map((d) => d.id));
-    } catch {
-      return new Set();
-    }
-  }
-
-  const [
-    exCourses,
-    exMentors,
-    exDocs,
-    exEvents,
-    exFaqs,
-    exBCourses,
-    exBChapters,
-    exBLessons,
-  ] = await Promise.all([
-    existingIds("courses"),
-    existingIds("mentors"),
-    existingIds("documentation"),
-    existingIds("events"),
-    existingIds("faqs"),
-    existingIds("belajar_courses"),
-    existingIds("belajar_chapters"),
-    existingIds("belajar_lessons"),
-  ]);
-
-  const batch = writeBatch(db);
-  const writeVersioned = (
-    colName: string,
-    id: string,
-    existingSet: Set<string>,
-    payload: Record<string, unknown>
-  ) => {
-    const clean = stripUndefinedDeep(payload);
-    const ref = doc(db, colName, id);
-    if (existingSet.has(id)) {
-      batch.update(ref, { ...clean, updatedAt: serverTimestamp() });
-    } else {
-      batch.set(ref, { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    }
-  };
-
-  // Courses (9)
-  for (const c of COURSES) {
-    const id = String(c.id).replace(/[^a-zA-Z0-9_-]/g, "-");
-    writeVersioned("courses", id, exCourses, {
-      ...c,
-      id,
-      instructorId: c.instructorId ?? "",
-      price: typeof c.price === "number" ? c.price : null,
-      thumbnail: c.thumbnail ?? "",
-      visualAccent: c.visualAccent ?? "blue",
-    });
-  }
-
-  // Mentors (2)
-  INSTRUCTORS.forEach((m, idx) => {
-    const id = String(m.id).replace(/[^a-zA-Z0-9_-]/g, "-");
-    writeVersioned("mentors", id, exMentors, {
-      ...m,
-      id,
-      portfolioUrl: m.portfolioUrl ?? "",
-      photoPosition: m.photoPosition ?? "top",
-      credentialsTitle: m.credentialsTitle ?? "",
-      isVerified: Boolean(m.isVerified),
-      sortOrder: idx + 1,
-    });
-  });
-
-  // Documentation (9)
-  GALLERY_ITEMS.forEach((g, idx) => {
-    const id = String(g.id).replace(/[^a-zA-Z0-9_-]/g, "-");
-    writeVersioned("documentation", id, exDocs, {
-      ...g,
-      id,
-      webSrc: g.webSrc ?? g.image,
-      objectPosition: g.objectPosition ?? "center",
-      eventSlug: "",
-      isFeatured: idx < 4,
-      sortOrder: idx + 1,
-    });
-  });
-
-  // Events (9)
-  for (const e of EVENTS) {
-    const id = String(e.id).replace(/[^a-zA-Z0-9_-]/g, "-");
-    writeVersioned("events", id, exEvents, {
-      ...e,
-      id,
-      poster: e.poster ?? "",
-      posterWebSrc: e.posterWebSrc ?? e.poster ?? "",
-      posterFit: e.posterFit ?? "cover",
-      posterPosition: e.posterPosition ?? "center",
-      registrationDeadline: e.registrationDeadline ?? "",
-      registrationUrl: e.registrationUrl ?? "",
-      meetingUrl: e.meetingUrl ?? "",
-      ticketPrice: typeof e.ticketPrice === "number" ? e.ticketPrice : 0,
-      ticketQuota: typeof e.ticketQuota === "number" ? e.ticketQuota : null,
-      meetingPlatform: e.meetingPlatform ?? "",
-      offlineCheckInNote: e.offlineCheckInNote ?? "",
-      speaker: e.speaker ?? "",
-      collaborators: e.collaborators ?? "",
-      galleryPhotos: e.galleryPhotos ?? [],
-    });
-  }
-
-  // FAQs (6)
-  for (const f of DEFAULT_FAQS_SEED) {
-    writeVersioned("faqs", f.id, exFaqs, { ...f });
-  }
-
-  // Site Settings (company_profile & belajar_payment_info)
-  batch.set(doc(db, "site_settings", "company_profile"), {
-    key: "company_profile",
-    data: {
-      brandName: SITE_CONFIG.brandName,
-      legalName: SITE_CONFIG.legalName,
-      foundedYear: SITE_CONFIG.foundedYear,
-      websiteUrl: SITE_CONFIG.websiteUrl,
-      tagline: SITE_CONFIG.tagline,
-      regionFocus: SITE_CONFIG.regionFocus,
-      whatsappNumber: SITE_CONFIG.whatsappNumber ?? "",
-      whatsappDisplay: SITE_CONFIG.whatsappDisplay,
-      contactEmail: SITE_CONFIG.contactEmail ?? "",
-      officialAddress: SITE_CONFIG.officialAddress,
-      operatingHours: SITE_CONFIG.operatingHours,
-      instagram: SITE_CONFIG.socialLinks.instagram ?? "",
-      linkedin: SITE_CONFIG.socialLinks.linkedin ?? "",
-      youtube: SITE_CONFIG.socialLinks.youtube ?? "",
-      github: SITE_CONFIG.socialLinks.github ?? "",
-    },
-    updatedAt: serverTimestamp(),
-  });
-
-  batch.set(doc(db, "site_settings", "belajar_payment_info"), {
-    key: "belajar_payment_info",
-    data: DEFAULT_BELAJAR_PAYMENT_INFO,
-    updatedAt: serverTimestamp(),
-  });
-
-  // Video LMS courses (4), chapters (9), lessons (24), lesson_media (24)
-  const defaultMentorId = INSTRUCTORS[0]?.id ?? "";
-  let belajarChapters = 0;
-  let belajarLessons = 0;
-  for (const c of SEED_BELAJAR_COURSES) {
-    writeVersioned("belajar_courses", c.id, exBCourses, {
-      id: c.id,
-      slug: c.slug,
-      title: c.title,
-      subtitle: c.subtitle,
-      description: c.description,
-      category: c.category,
-      level: c.level,
-      thumbnail: c.thumbnail,
-      trailerUrl: c.trailerUrl,
-      price: c.price,
-      totalDurationLabel: c.totalDurationLabel,
-      tools: c.tools,
-      outcomes: c.outcomes,
-      instructorId: c.instructorId || defaultMentorId,
-      isFeatured: c.isFeatured,
-      isPublished: c.isPublished,
-      sortOrder: c.sortOrder,
-    });
-
-    c.chapters.forEach((ch, ci) => {
-      belajarChapters += 1;
-      writeVersioned("belajar_chapters", ch.id, exBChapters, {
-        id: ch.id,
-        courseId: c.id,
-        title: ch.title,
-        sortOrder: ci + 1,
-      });
-
-      ch.lessons.forEach((l, li) => {
-        belajarLessons += 1;
-        writeVersioned("belajar_lessons", l.id, exBLessons, {
-          id: l.id,
-          chapterId: ch.id,
-          courseId: c.id,
-          title: l.title,
-          summary: l.summary,
-          durationLabel: l.durationLabel,
-          durationSeconds: l.durationSeconds,
-          isFreePreview: l.isFreePreview,
-          sortOrder: li + 1,
-        });
-
-        batch.set(doc(db, "belajar_lesson_media", l.id), {
-          lessonId: l.id,
-          courseId: c.id,
-          isFreePreview: l.isFreePreview,
-          videoUrl: l.videoUrl,
-          resources: l.resources,
-          updatedAt: serverTimestamp(),
-        });
-      });
-    });
-  }
-
-  try {
-    await batch.commit();
-    return {
-      seededCollections: 7,
-      counts: {
-        courses: COURSES.length,
-        documentation: GALLERY_ITEMS.length,
-        events: EVENTS.length,
-        mentors: INSTRUCTORS.length,
-        faqs: DEFAULT_FAQS_SEED.length,
-        belajarCourses: SEED_BELAJAR_COURSES.length,
-        belajarChapters,
-        belajarLessons,
-      },
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, "admin/seed");
   }
 }
 
